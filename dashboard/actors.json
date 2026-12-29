@@ -1,0 +1,39 @@
+{
+  "_readme": [
+    "Documented-actor records. Every entry MUST cite a published primary source.",
+    "country = the jurisdiction reported by that source (provenance), NOT a blocking criterion.",
+    "Only list domains the actor actually controls. Never list shared platforms",
+    "(auth0.com, cloudfront.net, urlscan.io) -- block the tenant, not the platform.",
+    "Entries without a working citation do not belong here."
+  ],
+  "updated": "2026-10-17",
+  "actors": [
+    {
+      "id": "discover-tech",
+      "name": "Discover-Tech (Controlium platform)",
+      "country": "Israel",
+      "kind": "Mercenary spyware delivery via ad tech",
+      "severity": "critical",
+      "summary": "Presents as an online advertising business; Citizen Lab found no evidence of legitimate advertising activity. Its Controlium platform de-anonymises and fingerprints devices and serves exploits the moment an ad renders, handing off to Candiru's spyware. At least 45 devices at Al Jazeera were targeted in 2024-2025.",
+      "reported": "2026-10-15",
+      "domains": [
+        {"domain": "mtrtb.com", "role": "primary ad serving domain", "confidence": "high", "shared_platform": false},
+        {"domain": "22tracookiepixel.xyz", "role": "tracking cookie pixel", "confidence": "high", "shared_platform": false},
+        {"domain": "myipinfo.io", "role": "linked from their ad creative", "confidence": "medium", "shared_platform": false},
+        {"domain": "discovertech.us.auth0.com", "role": "their Auth0 tenant", "confidence": "medium", "shared_platform": true}
+      ],
+      "sources": [
+        {
+          "title": "Citizen Lab - Exposing AdFection: How Discover-Tech Turned Targeted Ads Into a Pipeline for Zero-Click Mercenary Spyware",
+          "url": "https://citizenlab.ca/research/how-discover-tech-turned-targeted-ads-into-a-pipeline-for-spyware/",
+          "publisher": "The Citizen Lab, University of Toronto"
+        },
+        {
+          "title": "Confiant - ADINT: Weaponized Ad Tech for Zero-Click Spyware and Mass Identity Vacuuming",
+          "url": "https://blog.confiant.com/p/adint-weaponized-ad-tech-for-zero-click-spyware-and-mass-identity-vacuuming",
+          "publisher": "Confiant Threat Intelligence"
+        }
+      ]
+    }
+  ]
+}

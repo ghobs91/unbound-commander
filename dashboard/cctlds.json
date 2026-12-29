@@ -1,0 +1,1494 @@
+{
+ "cctlds": {
+  "ac": {
+   "name": "Ascension Island",
+   "note": "Academic institutions and shorteners.",
+   "risk": "high",
+   "tld": "ac"
+  },
+  "ad": {
+   "name": "Andorra",
+   "note": "",
+   "risk": "low",
+   "tld": "ad"
+  },
+  "ae": {
+   "name": "United Arab Emirates",
+   "note": "",
+   "risk": "low",
+   "tld": "ae"
+  },
+  "af": {
+   "name": "Afghanistan",
+   "note": "",
+   "risk": "low",
+   "tld": "af"
+  },
+  "ag": {
+   "name": "Antigua & Barbuda",
+   "note": "Used by some European companies.",
+   "risk": "med",
+   "tld": "ag"
+  },
+  "ai": {
+   "name": "Anguilla",
+   "note": "Nearly every AI/LLM company sits here.",
+   "risk": "high",
+   "tld": "ai"
+  },
+  "al": {
+   "name": "Albania",
+   "note": "",
+   "risk": "low",
+   "tld": "al"
+  },
+  "am": {
+   "name": "Armenia",
+   "note": "Used globally for AM/morning brands and radio.",
+   "risk": "high",
+   "tld": "am"
+  },
+  "ao": {
+   "name": "Angola",
+   "note": "",
+   "risk": "low",
+   "tld": "ao"
+  },
+  "aq": {
+   "name": "Antarctica",
+   "note": "",
+   "risk": "low",
+   "tld": "aq"
+  },
+  "ar": {
+   "name": "Argentina",
+   "note": "",
+   "risk": "low",
+   "tld": "ar"
+  },
+  "as": {
+   "name": "American Samoa",
+   "note": "",
+   "risk": "low",
+   "tld": "as"
+  },
+  "at": {
+   "name": "Austria",
+   "note": "",
+   "risk": "low",
+   "tld": "at"
+  },
+  "au": {
+   "name": "Australia",
+   "note": "",
+   "risk": "low",
+   "tld": "au"
+  },
+  "aw": {
+   "name": "Aruba",
+   "note": "",
+   "risk": "low",
+   "tld": "aw"
+  },
+  "ax": {
+   "name": "Åland Islands",
+   "note": "",
+   "risk": "low",
+   "tld": "ax"
+  },
+  "az": {
+   "name": "Azerbaijan",
+   "note": "",
+   "risk": "low",
+   "tld": "az"
+  },
+  "ba": {
+   "name": "Bosnia and Herzegovina",
+   "note": "",
+   "risk": "low",
+   "tld": "ba"
+  },
+  "bb": {
+   "name": "Barbados",
+   "note": "",
+   "risk": "low",
+   "tld": "bb"
+  },
+  "bd": {
+   "name": "Bangladesh",
+   "note": "",
+   "risk": "low",
+   "tld": "bd"
+  },
+  "be": {
+   "name": "Belgium",
+   "note": "",
+   "risk": "low",
+   "tld": "be"
+  },
+  "bf": {
+   "name": "Burkina Faso",
+   "note": "",
+   "risk": "low",
+   "tld": "bf"
+  },
+  "bg": {
+   "name": "Bulgaria",
+   "note": "",
+   "risk": "low",
+   "tld": "bg"
+  },
+  "bh": {
+   "name": "Bahrain",
+   "note": "",
+   "risk": "low",
+   "tld": "bh"
+  },
+  "bi": {
+   "name": "Burundi",
+   "note": "",
+   "risk": "low",
+   "tld": "bi"
+  },
+  "bj": {
+   "name": "Benin",
+   "note": "",
+   "risk": "low",
+   "tld": "bj"
+  },
+  "bm": {
+   "name": "Bermuda",
+   "note": "",
+   "risk": "low",
+   "tld": "bm"
+  },
+  "bn": {
+   "name": "Brunei",
+   "note": "",
+   "risk": "low",
+   "tld": "bn"
+  },
+  "bo": {
+   "name": "Bolivia",
+   "note": "",
+   "risk": "low",
+   "tld": "bo"
+  },
+  "br": {
+   "name": "Brazil",
+   "note": "",
+   "risk": "low",
+   "tld": "br"
+  },
+  "bs": {
+   "name": "Bahamas",
+   "note": "",
+   "risk": "low",
+   "tld": "bs"
+  },
+  "bt": {
+   "name": "Bhutan",
+   "note": "",
+   "risk": "low",
+   "tld": "bt"
+  },
+  "bv": {
+   "name": "Bouvet Island",
+   "note": "",
+   "risk": "low",
+   "tld": "bv"
+  },
+  "bw": {
+   "name": "Botswana",
+   "note": "",
+   "risk": "low",
+   "tld": "bw"
+  },
+  "by": {
+   "name": "Belarus",
+   "note": "",
+   "risk": "low",
+   "tld": "by"
+  },
+  "bz": {
+   "name": "Belize",
+   "note": "",
+   "risk": "low",
+   "tld": "bz"
+  },
+  "ca": {
+   "name": "Canada",
+   "note": "",
+   "risk": "low",
+   "tld": "ca"
+  },
+  "cc": {
+   "name": "Cocos (Keeling) Islands",
+   "note": "Generic suffix; shorteners and free hosting.",
+   "risk": "high",
+   "tld": "cc"
+  },
+  "cd": {
+   "name": "DR Congo",
+   "note": "",
+   "risk": "low",
+   "tld": "cd"
+  },
+  "cf": {
+   "name": "Central African Republic",
+   "note": "Free registrations (Freenom legacy).",
+   "risk": "high",
+   "tld": "cf"
+  },
+  "cg": {
+   "name": "Congo",
+   "note": "",
+   "risk": "low",
+   "tld": "cg"
+  },
+  "ch": {
+   "name": "Switzerland",
+   "note": "",
+   "risk": "low",
+   "tld": "ch"
+  },
+  "ci": {
+   "name": "Côte d'Ivoire",
+   "note": "",
+   "risk": "low",
+   "tld": "ci"
+  },
+  "ck": {
+   "name": "Cook Islands",
+   "note": "",
+   "risk": "low",
+   "tld": "ck"
+  },
+  "cl": {
+   "name": "Chile",
+   "note": "",
+   "risk": "low",
+   "tld": "cl"
+  },
+  "cm": {
+   "name": "Cameroon",
+   "note": "",
+   "risk": "low",
+   "tld": "cm"
+  },
+  "cn": {
+   "name": "China",
+   "note": "Blocks Chinese services and some app back-ends.",
+   "risk": "med",
+   "tld": "cn"
+  },
+  "co": {
+   "name": "Colombia",
+   "note": "Used worldwide as a 'company' suffix; blocks countless legit sites.",
+   "risk": "high",
+   "tld": "co"
+  },
+  "cr": {
+   "name": "Costa Rica",
+   "note": "",
+   "risk": "low",
+   "tld": "cr"
+  },
+  "cu": {
+   "name": "Cuba",
+   "note": "",
+   "risk": "low",
+   "tld": "cu"
+  },
+  "cv": {
+   "name": "Cabo Verde",
+   "note": "",
+   "risk": "low",
+   "tld": "cv"
+  },
+  "cw": {
+   "name": "Curaçao",
+   "note": "",
+   "risk": "low",
+   "tld": "cw"
+  },
+  "cx": {
+   "name": "Christmas Island",
+   "note": "Shortener-style domains, heavy abuse.",
+   "risk": "high",
+   "tld": "cx"
+  },
+  "cy": {
+   "name": "Cyprus",
+   "note": "",
+   "risk": "low",
+   "tld": "cy"
+  },
+  "cz": {
+   "name": "Czechia",
+   "note": "",
+   "risk": "low",
+   "tld": "cz"
+  },
+  "de": {
+   "name": "Germany",
+   "note": "",
+   "risk": "low",
+   "tld": "de"
+  },
+  "dj": {
+   "name": "Djibouti",
+   "note": "",
+   "risk": "low",
+   "tld": "dj"
+  },
+  "dk": {
+   "name": "Denmark",
+   "note": "",
+   "risk": "low",
+   "tld": "dk"
+  },
+  "dm": {
+   "name": "Dominica",
+   "note": "",
+   "risk": "low",
+   "tld": "dm"
+  },
+  "do": {
+   "name": "Dominican Republic",
+   "note": "",
+   "risk": "low",
+   "tld": "do"
+  },
+  "dz": {
+   "name": "Algeria",
+   "note": "",
+   "risk": "low",
+   "tld": "dz"
+  },
+  "ec": {
+   "name": "Ecuador",
+   "note": "",
+   "risk": "low",
+   "tld": "ec"
+  },
+  "ee": {
+   "name": "Estonia",
+   "note": "",
+   "risk": "low",
+   "tld": "ee"
+  },
+  "eg": {
+   "name": "Egypt",
+   "note": "",
+   "risk": "low",
+   "tld": "eg"
+  },
+  "er": {
+   "name": "Eritrea",
+   "note": "",
+   "risk": "low",
+   "tld": "er"
+  },
+  "es": {
+   "name": "Spain",
+   "note": "",
+   "risk": "low",
+   "tld": "es"
+  },
+  "et": {
+   "name": "Ethiopia",
+   "note": "",
+   "risk": "low",
+   "tld": "et"
+  },
+  "eu": {
+   "name": "European Union",
+   "note": "",
+   "risk": "low",
+   "tld": "eu"
+  },
+  "fi": {
+   "name": "Finland",
+   "note": "",
+   "risk": "low",
+   "tld": "fi"
+  },
+  "fj": {
+   "name": "Fiji",
+   "note": "",
+   "risk": "low",
+   "tld": "fj"
+  },
+  "fk": {
+   "name": "Falkland Islands (Malvinas)",
+   "note": "",
+   "risk": "low",
+   "tld": "fk"
+  },
+  "fm": {
+   "name": "Micronesia",
+   "note": "Podcast and internet-radio hosting.",
+   "risk": "high",
+   "tld": "fm"
+  },
+  "fo": {
+   "name": "Faroe Islands",
+   "note": "",
+   "risk": "low",
+   "tld": "fo"
+  },
+  "fr": {
+   "name": "France",
+   "note": "",
+   "risk": "low",
+   "tld": "fr"
+  },
+  "ga": {
+   "name": "Gabon",
+   "note": "Free registrations (Freenom legacy).",
+   "risk": "high",
+   "tld": "ga"
+  },
+  "gb": {
+   "name": "United Kingdom",
+   "note": "",
+   "risk": "low",
+   "tld": "gb"
+  },
+  "gd": {
+   "name": "Grenada",
+   "note": "Shortener-style domains, used globally.",
+   "risk": "high",
+   "tld": "gd"
+  },
+  "ge": {
+   "name": "Georgia",
+   "note": "",
+   "risk": "low",
+   "tld": "ge"
+  },
+  "gf": {
+   "name": "French Guiana",
+   "note": "",
+   "risk": "low",
+   "tld": "gf"
+  },
+  "gg": {
+   "name": "Guernsey",
+   "note": "Gaming, gambling and SaaS.",
+   "risk": "high",
+   "tld": "gg"
+  },
+  "gh": {
+   "name": "Ghana",
+   "note": "",
+   "risk": "low",
+   "tld": "gh"
+  },
+  "gi": {
+   "name": "Gibraltar",
+   "note": "",
+   "risk": "low",
+   "tld": "gi"
+  },
+  "gl": {
+   "name": "Greenland",
+   "note": "",
+   "risk": "low",
+   "tld": "gl"
+  },
+  "gm": {
+   "name": "Gambia",
+   "note": "",
+   "risk": "low",
+   "tld": "gm"
+  },
+  "gn": {
+   "name": "Guinea",
+   "note": "",
+   "risk": "low",
+   "tld": "gn"
+  },
+  "gp": {
+   "name": "Guadeloupe",
+   "note": "",
+   "risk": "low",
+   "tld": "gp"
+  },
+  "gq": {
+   "name": "Equatorial Guinea",
+   "note": "Free registrations; heavy abuse, little legit use.",
+   "risk": "high",
+   "tld": "gq"
+  },
+  "gr": {
+   "name": "Greece",
+   "note": "",
+   "risk": "low",
+   "tld": "gr"
+  },
+  "gs": {
+   "name": "South Georgia",
+   "note": "",
+   "risk": "low",
+   "tld": "gs"
+  },
+  "gt": {
+   "name": "Guatemala",
+   "note": "",
+   "risk": "low",
+   "tld": "gt"
+  },
+  "gu": {
+   "name": "Guam",
+   "note": "",
+   "risk": "low",
+   "tld": "gu"
+  },
+  "gw": {
+   "name": "Guinea-Bissau",
+   "note": "",
+   "risk": "low",
+   "tld": "gw"
+  },
+  "gy": {
+   "name": "Guyana",
+   "note": "",
+   "risk": "low",
+   "tld": "gy"
+  },
+  "hk": {
+   "name": "Hong Kong",
+   "note": "",
+   "risk": "low",
+   "tld": "hk"
+  },
+  "hm": {
+   "name": "Heard & McDonald Is",
+   "note": "",
+   "risk": "low",
+   "tld": "hm"
+  },
+  "hn": {
+   "name": "Honduras",
+   "note": "",
+   "risk": "low",
+   "tld": "hn"
+  },
+  "hr": {
+   "name": "Croatia",
+   "note": "",
+   "risk": "low",
+   "tld": "hr"
+  },
+  "ht": {
+   "name": "Haiti",
+   "note": "",
+   "risk": "low",
+   "tld": "ht"
+  },
+  "hu": {
+   "name": "Hungary",
+   "note": "",
+   "risk": "low",
+   "tld": "hu"
+  },
+  "id": {
+   "name": "Indonesia",
+   "note": "Large legitimate Indonesian web presence.",
+   "risk": "med",
+   "tld": "id"
+  },
+  "ie": {
+   "name": "Ireland",
+   "note": "",
+   "risk": "low",
+   "tld": "ie"
+  },
+  "il": {
+   "name": "Israel",
+   "note": "",
+   "risk": "low",
+   "tld": "il"
+  },
+  "im": {
+   "name": "Isle of Man",
+   "note": "SaaS and gambling brands.",
+   "risk": "high",
+   "tld": "im"
+  },
+  "in": {
+   "name": "India",
+   "note": "Large legitimate Indian web presence.",
+   "risk": "med",
+   "tld": "in"
+  },
+  "io": {
+   "name": "British Indian Ocean Territory",
+   "note": "Generic tech suffix; blocks github.io mirrors and many SaaS sites.",
+   "risk": "high",
+   "tld": "io"
+  },
+  "iq": {
+   "name": "Iraq",
+   "note": "",
+   "risk": "low",
+   "tld": "iq"
+  },
+  "ir": {
+   "name": "Iran",
+   "note": "Blocks Iranian sites and some CDNs.",
+   "risk": "med",
+   "tld": "ir"
+  },
+  "is": {
+   "name": "Iceland",
+   "note": "",
+   "risk": "low",
+   "tld": "is"
+  },
+  "it": {
+   "name": "Italy",
+   "note": "",
+   "risk": "low",
+   "tld": "it"
+  },
+  "je": {
+   "name": "Jersey",
+   "note": "Same pattern as .gg.",
+   "risk": "high",
+   "tld": "je"
+  },
+  "jm": {
+   "name": "Jamaica",
+   "note": "",
+   "risk": "low",
+   "tld": "jm"
+  },
+  "jo": {
+   "name": "Jordan",
+   "note": "",
+   "risk": "low",
+   "tld": "jo"
+  },
+  "jp": {
+   "name": "Japan",
+   "note": "",
+   "risk": "low",
+   "tld": "jp"
+  },
+  "ke": {
+   "name": "Kenya",
+   "note": "Legitimate presence.",
+   "risk": "med",
+   "tld": "ke"
+  },
+  "kg": {
+   "name": "Kyrgyzstan",
+   "note": "",
+   "risk": "low",
+   "tld": "kg"
+  },
+  "kh": {
+   "name": "Cambodia",
+   "note": "",
+   "risk": "low",
+   "tld": "kh"
+  },
+  "ki": {
+   "name": "Kiribati",
+   "note": "",
+   "risk": "low",
+   "tld": "ki"
+  },
+  "km": {
+   "name": "Comoros",
+   "note": "",
+   "risk": "low",
+   "tld": "km"
+  },
+  "kn": {
+   "name": "St Kitts & Nevis",
+   "note": "",
+   "risk": "low",
+   "tld": "kn"
+  },
+  "kp": {
+   "name": "North Korea",
+   "note": "",
+   "risk": "low",
+   "tld": "kp"
+  },
+  "kr": {
+   "name": "South Korea",
+   "note": "",
+   "risk": "low",
+   "tld": "kr"
+  },
+  "kw": {
+   "name": "Kuwait",
+   "note": "",
+   "risk": "low",
+   "tld": "kw"
+  },
+  "ky": {
+   "name": "Cayman Islands",
+   "note": "",
+   "risk": "low",
+   "tld": "ky"
+  },
+  "kz": {
+   "name": "Kazakhstan",
+   "note": "",
+   "risk": "low",
+   "tld": "kz"
+  },
+  "la": {
+   "name": "Laos",
+   "note": "",
+   "risk": "low",
+   "tld": "la"
+  },
+  "lb": {
+   "name": "Lebanon",
+   "note": "",
+   "risk": "low",
+   "tld": "lb"
+  },
+  "lc": {
+   "name": "St Lucia",
+   "note": "",
+   "risk": "low",
+   "tld": "lc"
+  },
+  "li": {
+   "name": "Liechtenstein",
+   "note": "",
+   "risk": "low",
+   "tld": "li"
+  },
+  "lk": {
+   "name": "Sri Lanka",
+   "note": "",
+   "risk": "low",
+   "tld": "lk"
+  },
+  "lr": {
+   "name": "Liberia",
+   "note": "",
+   "risk": "low",
+   "tld": "lr"
+  },
+  "ls": {
+   "name": "Lesotho",
+   "note": "",
+   "risk": "low",
+   "tld": "ls"
+  },
+  "lt": {
+   "name": "Lithuania",
+   "note": "",
+   "risk": "low",
+   "tld": "lt"
+  },
+  "lu": {
+   "name": "Luxembourg",
+   "note": "",
+   "risk": "low",
+   "tld": "lu"
+  },
+  "lv": {
+   "name": "Latvia",
+   "note": "",
+   "risk": "low",
+   "tld": "lv"
+  },
+  "ly": {
+   "name": "Libya",
+   "note": "bit.ly and many shorteners and SaaS products.",
+   "risk": "high",
+   "tld": "ly"
+  },
+  "ma": {
+   "name": "Morocco",
+   "note": "",
+   "risk": "low",
+   "tld": "ma"
+  },
+  "mc": {
+   "name": "Monaco",
+   "note": "",
+   "risk": "low",
+   "tld": "mc"
+  },
+  "md": {
+   "name": "Moldova",
+   "note": "",
+   "risk": "low",
+   "tld": "md"
+  },
+  "me": {
+   "name": "Montenegro",
+   "note": "Personal sites, profiles and redirects.",
+   "risk": "high",
+   "tld": "me"
+  },
+  "mg": {
+   "name": "Madagascar",
+   "note": "",
+   "risk": "low",
+   "tld": "mg"
+  },
+  "mh": {
+   "name": "Marshall Islands",
+   "note": "",
+   "risk": "low",
+   "tld": "mh"
+  },
+  "mk": {
+   "name": "North Macedonia",
+   "note": "",
+   "risk": "low",
+   "tld": "mk"
+  },
+  "ml": {
+   "name": "Mali",
+   "note": "Free registrations (Freenom legacy).",
+   "risk": "high",
+   "tld": "ml"
+  },
+  "mm": {
+   "name": "Myanmar",
+   "note": "",
+   "risk": "low",
+   "tld": "mm"
+  },
+  "mn": {
+   "name": "Mongolia",
+   "note": "",
+   "risk": "low",
+   "tld": "mn"
+  },
+  "mo": {
+   "name": "Macao",
+   "note": "",
+   "risk": "low",
+   "tld": "mo"
+  },
+  "mp": {
+   "name": "Northern Mariana Islands",
+   "note": "",
+   "risk": "low",
+   "tld": "mp"
+  },
+  "mq": {
+   "name": "Martinique",
+   "note": "",
+   "risk": "low",
+   "tld": "mq"
+  },
+  "mr": {
+   "name": "Mauritania",
+   "note": "",
+   "risk": "low",
+   "tld": "mr"
+  },
+  "ms": {
+   "name": "Montserrat",
+   "note": "",
+   "risk": "low",
+   "tld": "ms"
+  },
+  "mt": {
+   "name": "Malta",
+   "note": "",
+   "risk": "low",
+   "tld": "mt"
+  },
+  "mu": {
+   "name": "Mauritius",
+   "note": "",
+   "risk": "low",
+   "tld": "mu"
+  },
+  "mv": {
+   "name": "Maldives",
+   "note": "",
+   "risk": "low",
+   "tld": "mv"
+  },
+  "mw": {
+   "name": "Malawi",
+   "note": "",
+   "risk": "low",
+   "tld": "mw"
+  },
+  "mx": {
+   "name": "Mexico",
+   "note": "",
+   "risk": "low",
+   "tld": "mx"
+  },
+  "my": {
+   "name": "Malaysia",
+   "note": "",
+   "risk": "low",
+   "tld": "my"
+  },
+  "mz": {
+   "name": "Mozambique",
+   "note": "",
+   "risk": "low",
+   "tld": "mz"
+  },
+  "na": {
+   "name": "Namibia",
+   "note": "",
+   "risk": "low",
+   "tld": "na"
+  },
+  "nc": {
+   "name": "New Caledonia",
+   "note": "",
+   "risk": "low",
+   "tld": "nc"
+  },
+  "ne": {
+   "name": "Niger",
+   "note": "",
+   "risk": "low",
+   "tld": "ne"
+  },
+  "nf": {
+   "name": "Norfolk Island",
+   "note": "",
+   "risk": "low",
+   "tld": "nf"
+  },
+  "ng": {
+   "name": "Nigeria",
+   "note": "Legitimate presence alongside heavy abuse.",
+   "risk": "med",
+   "tld": "ng"
+  },
+  "ni": {
+   "name": "Nicaragua",
+   "note": "",
+   "risk": "low",
+   "tld": "ni"
+  },
+  "nl": {
+   "name": "Netherlands, Kingdom of the",
+   "note": "",
+   "risk": "low",
+   "tld": "nl"
+  },
+  "no": {
+   "name": "Norway",
+   "note": "",
+   "risk": "low",
+   "tld": "no"
+  },
+  "np": {
+   "name": "Nepal",
+   "note": "",
+   "risk": "low",
+   "tld": "np"
+  },
+  "nr": {
+   "name": "Nauru",
+   "note": "",
+   "risk": "low",
+   "tld": "nr"
+  },
+  "nu": {
+   "name": "Niue",
+   "note": "Widely used by Nordic and global sites.",
+   "risk": "high",
+   "tld": "nu"
+  },
+  "nz": {
+   "name": "New Zealand",
+   "note": "",
+   "risk": "low",
+   "tld": "nz"
+  },
+  "om": {
+   "name": "Oman",
+   "note": "",
+   "risk": "low",
+   "tld": "om"
+  },
+  "pa": {
+   "name": "Panama",
+   "note": "",
+   "risk": "low",
+   "tld": "pa"
+  },
+  "pe": {
+   "name": "Peru",
+   "note": "",
+   "risk": "low",
+   "tld": "pe"
+  },
+  "pf": {
+   "name": "French Polynesia",
+   "note": "",
+   "risk": "low",
+   "tld": "pf"
+  },
+  "pg": {
+   "name": "Papua New Guinea",
+   "note": "",
+   "risk": "low",
+   "tld": "pg"
+  },
+  "ph": {
+   "name": "Philippines",
+   "note": "Legitimate presence alongside abuse.",
+   "risk": "med",
+   "tld": "ph"
+  },
+  "pk": {
+   "name": "Pakistan",
+   "note": "",
+   "risk": "low",
+   "tld": "pk"
+  },
+  "pl": {
+   "name": "Poland",
+   "note": "",
+   "risk": "low",
+   "tld": "pl"
+  },
+  "pm": {
+   "name": "Saint Pierre and Miquelon",
+   "note": "",
+   "risk": "low",
+   "tld": "pm"
+  },
+  "pn": {
+   "name": "Pitcairn",
+   "note": "",
+   "risk": "low",
+   "tld": "pn"
+  },
+  "pr": {
+   "name": "Puerto Rico",
+   "note": "",
+   "risk": "low",
+   "tld": "pr"
+  },
+  "ps": {
+   "name": "Palestine",
+   "note": "",
+   "risk": "low",
+   "tld": "ps"
+  },
+  "pt": {
+   "name": "Portugal",
+   "note": "",
+   "risk": "low",
+   "tld": "pt"
+  },
+  "pw": {
+   "name": "Palau",
+   "note": "Startups and mail hosting.",
+   "risk": "high",
+   "tld": "pw"
+  },
+  "py": {
+   "name": "Paraguay",
+   "note": "",
+   "risk": "low",
+   "tld": "py"
+  },
+  "qa": {
+   "name": "Qatar",
+   "note": "",
+   "risk": "low",
+   "tld": "qa"
+  },
+  "re": {
+   "name": "Réunion",
+   "note": "",
+   "risk": "low",
+   "tld": "re"
+  },
+  "ro": {
+   "name": "Romania",
+   "note": "",
+   "risk": "low",
+   "tld": "ro"
+  },
+  "rs": {
+   "name": "Serbia",
+   "note": "",
+   "risk": "low",
+   "tld": "rs"
+  },
+  "ru": {
+   "name": "Russia",
+   "note": "Blocks Yandex, mail.ru, VK and most Russian services.",
+   "risk": "med",
+   "tld": "ru"
+  },
+  "rw": {
+   "name": "Rwanda",
+   "note": "",
+   "risk": "low",
+   "tld": "rw"
+  },
+  "sa": {
+   "name": "Saudi Arabia",
+   "note": "",
+   "risk": "low",
+   "tld": "sa"
+  },
+  "sb": {
+   "name": "Solomon Islands",
+   "note": "",
+   "risk": "low",
+   "tld": "sb"
+  },
+  "sc": {
+   "name": "Seychelles",
+   "note": "",
+   "risk": "low",
+   "tld": "sc"
+  },
+  "sd": {
+   "name": "Sudan",
+   "note": "",
+   "risk": "low",
+   "tld": "sd"
+  },
+  "se": {
+   "name": "Sweden",
+   "note": "",
+   "risk": "low",
+   "tld": "se"
+  },
+  "sg": {
+   "name": "Singapore",
+   "note": "",
+   "risk": "low",
+   "tld": "sg"
+  },
+  "sh": {
+   "name": "St Helena",
+   "note": "Shorteners and some CDNs.",
+   "risk": "high",
+   "tld": "sh"
+  },
+  "si": {
+   "name": "Slovenia",
+   "note": "",
+   "risk": "low",
+   "tld": "si"
+  },
+  "sj": {
+   "name": "Svalbard & Jan Mayen",
+   "note": "",
+   "risk": "low",
+   "tld": "sj"
+  },
+  "sk": {
+   "name": "Slovakia",
+   "note": "",
+   "risk": "low",
+   "tld": "sk"
+  },
+  "sl": {
+   "name": "Sierra Leone",
+   "note": "",
+   "risk": "low",
+   "tld": "sl"
+  },
+  "sm": {
+   "name": "San Marino",
+   "note": "",
+   "risk": "low",
+   "tld": "sm"
+  },
+  "sn": {
+   "name": "Senegal",
+   "note": "",
+   "risk": "low",
+   "tld": "sn"
+  },
+  "so": {
+   "name": "Somalia",
+   "note": "Startups and open-source projects.",
+   "risk": "high",
+   "tld": "so"
+  },
+  "sr": {
+   "name": "Suriname",
+   "note": "",
+   "risk": "low",
+   "tld": "sr"
+  },
+  "ss": {
+   "name": "South Sudan",
+   "note": "",
+   "risk": "low",
+   "tld": "ss"
+  },
+  "st": {
+   "name": "Sao Tome and Principe",
+   "note": "Shortener-style domains.",
+   "risk": "high",
+   "tld": "st"
+  },
+  "su": {
+   "name": "Soviet Union (legacy)",
+   "note": "Legacy Soviet suffix, still serving Russian sites.",
+   "risk": "high",
+   "tld": "su"
+  },
+  "sv": {
+   "name": "El Salvador",
+   "note": "",
+   "risk": "low",
+   "tld": "sv"
+  },
+  "sx": {
+   "name": "Sint Maarten",
+   "note": "",
+   "risk": "low",
+   "tld": "sx"
+  },
+  "sy": {
+   "name": "Syria",
+   "note": "",
+   "risk": "low",
+   "tld": "sy"
+  },
+  "sz": {
+   "name": "Eswatini",
+   "note": "",
+   "risk": "low",
+   "tld": "sz"
+  },
+  "tc": {
+   "name": "Turks and Caicos Islands",
+   "note": "",
+   "risk": "low",
+   "tld": "tc"
+  },
+  "td": {
+   "name": "Chad",
+   "note": "",
+   "risk": "low",
+   "tld": "td"
+  },
+  "tf": {
+   "name": "French Southern Territories",
+   "note": "",
+   "risk": "low",
+   "tld": "tf"
+  },
+  "tg": {
+   "name": "Togo",
+   "note": "",
+   "risk": "low",
+   "tld": "tg"
+  },
+  "th": {
+   "name": "Thailand",
+   "note": "",
+   "risk": "low",
+   "tld": "th"
+  },
+  "tj": {
+   "name": "Tajikistan",
+   "note": "",
+   "risk": "low",
+   "tld": "tj"
+  },
+  "tk": {
+   "name": "Tokelau",
+   "note": "Free registrations: heavy abuse, but some legit use.",
+   "risk": "high",
+   "tld": "tk"
+  },
+  "tl": {
+   "name": "Timor-Leste",
+   "note": "",
+   "risk": "low",
+   "tld": "tl"
+  },
+  "tm": {
+   "name": "Turkmenistan",
+   "note": "",
+   "risk": "low",
+   "tld": "tm"
+  },
+  "tn": {
+   "name": "Tunisia",
+   "note": "",
+   "risk": "low",
+   "tld": "tn"
+  },
+  "to": {
+   "name": "Tonga",
+   "note": "Shorteners and redirectors.",
+   "risk": "high",
+   "tld": "to"
+  },
+  "tr": {
+   "name": "Türkiye",
+   "note": "",
+   "risk": "low",
+   "tld": "tr"
+  },
+  "tt": {
+   "name": "Trinidad & Tobago",
+   "note": "",
+   "risk": "low",
+   "tld": "tt"
+  },
+  "tv": {
+   "name": "Tuvalu",
+   "note": "Streaming and video infrastructure.",
+   "risk": "high",
+   "tld": "tv"
+  },
+  "tw": {
+   "name": "Taiwan",
+   "note": "",
+   "risk": "low",
+   "tld": "tw"
+  },
+  "tz": {
+   "name": "Tanzania",
+   "note": "",
+   "risk": "low",
+   "tld": "tz"
+  },
+  "ua": {
+   "name": "Ukraine",
+   "note": "",
+   "risk": "low",
+   "tld": "ua"
+  },
+  "ug": {
+   "name": "Uganda",
+   "note": "",
+   "risk": "low",
+   "tld": "ug"
+  },
+  "uk": {
+   "name": "United Kingdom",
+   "note": "",
+   "risk": "low",
+   "tld": "uk"
+  },
+  "us": {
+   "name": "United States",
+   "note": "",
+   "risk": "low",
+   "tld": "us"
+  },
+  "uy": {
+   "name": "Uruguay",
+   "note": "",
+   "risk": "low",
+   "tld": "uy"
+  },
+  "uz": {
+   "name": "Uzbekistan",
+   "note": "",
+   "risk": "low",
+   "tld": "uz"
+  },
+  "va": {
+   "name": "Vatican City",
+   "note": "",
+   "risk": "low",
+   "tld": "va"
+  },
+  "vc": {
+   "name": "St Vincent & the Grenadines",
+   "note": "Used globally, same pattern as .co.",
+   "risk": "high",
+   "tld": "vc"
+  },
+  "ve": {
+   "name": "Venezuela",
+   "note": "",
+   "risk": "low",
+   "tld": "ve"
+  },
+  "vg": {
+   "name": "British Virgin Islands",
+   "note": "",
+   "risk": "low",
+   "tld": "vg"
+  },
+  "vi": {
+   "name": "US Virgin Islands",
+   "note": "",
+   "risk": "low",
+   "tld": "vi"
+  },
+  "vn": {
+   "name": "Vietnam",
+   "note": "Legitimate presence.",
+   "risk": "med",
+   "tld": "vn"
+  },
+  "vu": {
+   "name": "Vanuatu",
+   "note": "",
+   "risk": "low",
+   "tld": "vu"
+  },
+  "wf": {
+   "name": "Wallis and Futuna",
+   "note": "",
+   "risk": "low",
+   "tld": "wf"
+  },
+  "ws": {
+   "name": "Samoa",
+   "note": "Original 'website' suffix, still in wide use.",
+   "risk": "high",
+   "tld": "ws"
+  },
+  "ye": {
+   "name": "Yemen",
+   "note": "",
+   "risk": "low",
+   "tld": "ye"
+  },
+  "yt": {
+   "name": "Mayotte",
+   "note": "",
+   "risk": "low",
+   "tld": "yt"
+  },
+  "za": {
+   "name": "South Africa",
+   "note": "",
+   "risk": "low",
+   "tld": "za"
+  },
+  "zm": {
+   "name": "Zambia",
+   "note": "",
+   "risk": "low",
+   "tld": "zm"
+  },
+  "zw": {
+   "name": "Zimbabwe",
+   "note": "",
+   "risk": "low",
+   "tld": "zw"
+  }
+ },
+ "generated_at": "2026-10-18",
+ "source": "https://data.iana.org/TLD/tlds-alpha-by-domain.txt"
+}

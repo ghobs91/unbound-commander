@@ -1,0 +1,103 @@
+# Both images are built from the single Dockerfile at the repo root, which
+# compiles Unbound from NLnet Labs' signed release tarball. See that file for
+# why: NLnet Labs publishes no official Docker image, so this build exists to
+# avoid depending on a third party's.
+#
+# The version is pinned in .env (read automatically by compose), and
+# unbound-autoupdate.sh advances it only after validating the new build against
+# the live config. Both services take the same values so they cannot drift.
+
+services:
+  unbound:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: resolver
+      args:
+        UNBOUND_VERSION: ${UNBOUND_VERSION:?set UNBOUND_VERSION in .env}
+        UNBOUND_SHA256: ${UNBOUND_SHA256:?set UNBOUND_SHA256 in .env}
+    image: unbound-commander-resolver:${UNBOUND_VERSION:?set UNBOUND_VERSION in .env}
+    container_name: dns-resolver
+    restart: unless-stopped
+    ports:
+      # Host exposure is controlled by DNS_BIND (default: loopback only).
+      # Set DNS_BIND=0.0.0.0 in .env for LAN mode. Inside the container unbound
+      # still listens on 0.0.0.0 and filters clients with access-control.
+      - "${DNS_BIND:-127.0.0.1}:53:53/tcp"
+      - "${DNS_BIND:-127.0.0.1}:53:53/udp"
+    volumes:
+      # Upstream's own defaults: --sysconfdir=/etc, --localstatedir=/var
+      - ./unbound/etc:/etc/unbound
+      - ./unbound/var:/var/lib/unbound
+    cap_drop:
+      - ALL
+    # Permit binding port 53 without CAP_NET_BIND_SERVICE so cap_drop ALL can stay
+    sysctls:
+      - net.ipv4.ip_unprivileged_port_start=0
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    security_opt:
+      - no-new-privileges:true
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dashboard
+      args:
+        UNBOUND_VERSION: ${UNBOUND_VERSION:?set UNBOUND_VERSION in .env}
+        UNBOUND_SHA256: ${UNBOUND_SHA256:?set UNBOUND_SHA256 in .env}
+    # Tagged with the version so a rebuild always produces a distinct image and
+    # compose is guaranteed to recreate the container rather than reuse a
+    # stale "latest".
+    image: unbound-commander-dashboard:${UNBOUND_VERSION:?set UNBOUND_VERSION in .env}
+    container_name: dns-dashboard
+    restart: unless-stopped
+    depends_on:
+      - unbound
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      # Local-only by default. For LAN/phone access set DASHBOARD_BIND=0.0.0.0
+      # AND DASHBOARD_TOKEN in .env: without a token the dashboard binds
+      # loopback inside its container, so this published port cannot reach it.
+      - "${DASHBOARD_BIND:-127.0.0.1}:8080:8080"
+    volumes:
+      # Config dir is read-write: the UI edits the blocklists
+      - ./unbound/etc:/etc/unbound
+      # Certs + query log, read-only for the dashboard
+      - ./unbound/var:/var/lib/unbound:ro
+      # Durable dashboard state: query analytics, company map, installed lists.
+      # A NAMED VOLUME rather than a bind mount on purpose: this is application
+      # state nobody edits by hand, and every bind mount is a liability because
+      # a Docker Desktop upgrade can wipe its File Sharing list (29.8.2 ->
+      # 29.9.2 dropped /Users and crash-looped this whole stack). The unbound
+      # config stays a bind mount because it MUST stay editable on the host.
+      - dns-state:/state
+    environment:
+      UNBOUND_SERVER: dns-resolver
+      PORT: "8080"
+      STATE_DIR: /state
+      # abuse.ch retired anonymous file exports on 2026-10-21. Feeds that
+      # declare ${AUTH_KEY} in their catalog URL take the value from here, so
+      # the key lives in .env (a credential) rather than in the image.
+      ABUSECH_AUTH_KEY: ${ABUSECH_AUTH_KEY:-}
+      # Required before the dashboard will accept writes from the LAN: every
+      # /api/ write is refused without it, and without the variable the server
+      # binds 127.0.0.1 inside its container, so the published port is dead.
+      DASHBOARD_TOKEN: ${DASHBOARD_TOKEN:-}
+      # Mutations are appended here, one JSON object per line. Inside the
+      # volume so they survive a rebuild, and readable through /api/audit.
+      AUDIT_LOG: /state/audit.log
+
+volumes:
+  # Holds the dashboard's durable state. Independent of the host file-sharing
+  # list, so it survives Docker Desktop upgrades.
+  dns-state:

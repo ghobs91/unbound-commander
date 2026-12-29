@@ -1,0 +1,6 @@
+unbound/
+state/
+*.png
+*.md
+.git/
+dashboard/__pycache__/

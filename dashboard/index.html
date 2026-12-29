@@ -1,0 +1,1534 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DNS">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="64x64" href="/static/icons/favicon-64.png">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<title>Unbound DNS — resolver dashboard</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#121821; --panel2:#0f1620; --line:#1f2a37;
+    --fg:#e6edf5; --dim:#8b9bb0; --accent:#3fd0c9; --accent2:#7c8cff;
+    --ok:#3fd07a; --warn:#ffc457; --bad:#ff6b6b; --blocked:#c98bff;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+       font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:14px;
+         padding:16px 22px;border-bottom:1px solid var(--line);
+         background:linear-gradient(180deg,#101720,#0b0f14);position:sticky;top:0;z-index:5}
+  h1{font-size:15px;margin:0;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+  h1 span{color:var(--accent)}
+  .pill{padding:3px 11px;border-radius:999px;font-size:12px;font-weight:600;
+        border:1px solid var(--line);background:#0f1620;color:var(--dim)}
+  .pill.up{color:#06120a;background:var(--ok);border-color:transparent}
+  .pill.down{color:#1a0505;background:var(--bad);border-color:transparent}
+  .pill.warn{color:#ffc27a;background:rgba(255,170,60,.14);border-color:rgba(255,170,60,.4)}
+  .meta{color:var(--dim);font-size:12px;font-family:var(--mono)}
+  .spacer{flex:1}
+  button,select{background:#16202c;color:var(--fg);border:1px solid var(--line);
+                border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;
+                font-family:inherit;transition:.15s}
+  button:hover,select:hover{border-color:var(--accent);color:var(--accent)}
+  button:active{transform:translateY(1px)}
+  button.primary{border-color:#2b6f6b;background:#12292c}
+  main{padding:20px 22px 60px;max-width:1500px;margin:0 auto}
+  .banner{display:none;margin-bottom:16px;padding:11px 14px;border-radius:9px;
+          border:1px solid #5a2b2b;background:#2a1414;color:#ffb4b4;font-size:13px}
+  .banner.show{display:block}
+  .cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));margin-bottom:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .card .k{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.09em}
+  .card .v{font-size:26px;font-weight:600;margin-top:6px;font-variant-numeric:tabular-nums}
+  .card .s{color:var(--dim);font-size:11.5px;margin-top:3px;font-family:var(--mono)}
+  .v.ok{color:var(--ok)} .v.bad{color:var(--bad)} .v.acc{color:var(--accent)}
+  .v.warn{color:var(--warn)} .v.blk{color:var(--blocked)}
+  .grid{display:grid;gap:14px;grid-template-columns:1.35fr 1fr}
+  @media(max-width:940px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+         padding:14px 16px;margin-bottom:14px;min-width:0}
+  .panel h2{font-size:11px;margin:0 0 12px;color:var(--dim);text-transform:uppercase;
+            letter-spacing:.11em;font-weight:600;display:flex;align-items:center;gap:9px}
+  .panel h2 .tail{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400}
+  svg.spark{width:100%;height:78px;display:block}
+  .rc{display:flex;flex-direction:column;gap:7px}
+  .rc .row{display:grid;grid-template-columns:78px 1fr 62px;align-items:center;gap:9px;font-size:12px}
+  .rc .bar{height:7px;border-radius:4px;background:#1b2531;overflow:hidden}
+  .rc .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+  .rc .n{text-align:right;font-family:var(--mono);color:var(--dim)}
+  .lat{display:flex;flex-direction:column;gap:8px}
+  .lat .row{display:grid;grid-template-columns:74px 1fr 84px;align-items:center;gap:10px;font-size:12px}
+  .lat .bar{height:8px;border-radius:4px;background:#1b2531;overflow:hidden}
+  .lat .bar i{display:block;height:100%;border-radius:4px}
+  .lat .n{text-align:right;font-family:var(--mono);color:var(--dim)}
+  #log{height:330px;overflow:auto;font-family:var(--mono);font-size:12px;
+       background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+  .ln{display:grid;grid-template-columns:64px 116px 1fr auto;gap:9px;padding:2px 0;
+      border-bottom:1px solid #141c26;white-space:nowrap}
+  .ln .t{color:#5f7085}
+  .ln .c{color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+  .ln .q{overflow:hidden;text-overflow:ellipsis}
+  .ln .ty{color:var(--dim);font-size:11px;min-width:44px;text-align:right}
+  .ln.query .q{color:var(--fg)}
+  .ln.blocked .q,.ln.blocked .ty{color:var(--blocked)}
+  .ln.validated .q{color:var(--ok)}
+  .ln.bogus .q,.ln.error .q{color:var(--bad)}
+  .ln.warning .q{color:var(--warn)}
+  .ln.info .q,.ln.notice .q,.ln.info .ty{color:#7f8fa4}
+  .blgrid{display:grid;gap:20px;grid-template-columns:1fr 1fr 1.15fr}
+  @media(max-width:1000px){.blgrid{grid-template-columns:1fr}}
+  .blcol h3{display:flex;align-items:baseline;gap:8px;font-size:11px;color:var(--dim);
+            text-transform:uppercase;letter-spacing:.1em;margin:0 0 10px;font-weight:600}
+  .blcol input,.blcol textarea{width:100%;background:var(--panel2);border:1px solid var(--line);
+            color:var(--fg);border-radius:8px;padding:8px 11px;font-family:var(--mono);font-size:12.5px}
+  .blcol input:focus,.blcol textarea:focus{outline:none;border-color:var(--accent)}
+  .blcol textarea{height:92px;resize:vertical}
+  .blcol input[type=checkbox]{width:auto;padding:0}
+  .blrow{display:flex;gap:8px;align-items:center;margin-top:9px;flex-wrap:wrap}
+  .blrow input{flex:1;min-width:120px}
+  .blrow input[type=checkbox]{flex:none;min-width:0}
+  .blrow label{display:flex;align-items:center;gap:5px;cursor:pointer}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;max-height:132px;overflow:auto}
+  .chip{display:inline-flex;align-items:center;gap:7px;background:#1a2230;
+        border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-size:12px;
+        font-family:var(--mono)}
+  .chip b{font-weight:400}
+  .chip button{padding:0 3px;border:0;background:none;color:var(--dim);font-size:14px;line-height:1}
+  .chip button:hover{color:var(--bad)}
+  pre#cache{margin:0;max-height:260px;overflow:auto;font-family:var(--mono);font-size:11.5px;
+            color:#9fb0c4;background:var(--panel2);border:1px solid var(--line);
+            border-radius:9px;padding:9px 11px;white-space:pre-wrap}
+  .hint{color:var(--dim);font-size:11.5px}
+  .toast{position:fixed;right:18px;bottom:18px;background:#16202c;border:1px solid var(--accent);
+         color:var(--fg);padding:10px 15px;border-radius:9px;font-size:13px;opacity:0;
+         transform:translateY(8px);transition:.2s;pointer-events:none;z-index:20;max-width:60vw}
+  .toast.show{opacity:1;transform:none}
+  .toast.err{border-color:var(--bad)}
+
+  /* ---- resolution journey ---- */
+  #journey{display:none}
+  #journey.on{display:block}
+  .jhead{display:flex;align-items:baseline;gap:12px;margin-bottom:14px}
+  .jhead h2{margin:0}
+  .jhead .sub{color:var(--dim);font-size:12px;font-family:var(--mono)}
+  .jhead button{margin-left:auto}
+  .flow{display:grid;grid-template-columns:150px 92px 230px 1fr;align-items:center;gap:0}
+  @media(max-width:1080px){.flow{grid-template-columns:1fr;gap:12px}
+    .qlink{flex-direction:row;justify-content:flex-start}}
+  .node{border:1px solid var(--line);border-radius:12px;background:var(--panel2);
+        padding:11px 13px;min-width:0}
+  .node .t{font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:var(--dim)}
+  .node .v{font-family:var(--mono);font-size:12.5px;margin-top:5px;word-break:break-all}
+  .node.client{border-color:#2b4a6f;background:#101c2a}
+  .node.resolver{border-color:#2b6f6b;background:#0f2226}
+  .node.root{border-color:#5b4a7a;background:#171326}
+  .node.tld{border-color:#6b5f2b;background:#1c1a10}
+  .node.authoritative{border-color:#2b6f46;background:#0f2218}
+  .node.supporting{opacity:.6}
+  .tiers{display:flex;flex-direction:column;gap:14px}
+  .tier{display:flex;align-items:center}
+  .conn{position:relative;width:70px;height:2px;background:var(--line);flex:none}
+  .conn::after{content:"";position:absolute;right:-1px;top:-4px;
+               border-left:9px solid var(--line);
+               border-top:5px solid transparent;border-bottom:5px solid transparent}
+  .conn .step{position:absolute;top:-18px;left:50%;transform:translateX(-50%);
+              font-size:10px;color:var(--dim);font-family:var(--mono);white-space:nowrap}
+  .tier .node{flex:1}
+  .srv{display:flex;gap:8px;align-items:baseline;font-family:var(--mono);font-size:11.5px;
+       padding:2px 0;border-bottom:1px solid #141c26}
+  .srv:last-child{border-bottom:0}
+  .srv .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .srv .ip{color:var(--dim);margin-left:auto;font-size:10.5px;flex:none}
+  .qlink{display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 8px}
+  .qlink .arrow{width:100%;height:2px;background:var(--line);position:relative}
+  .qlink .arrow::after{content:"";position:absolute;right:-1px;top:-4px;
+        border-left:9px solid var(--line);
+        border-top:5px solid transparent;border-bottom:5px solid transparent}
+  .qlink span{font-size:10px;color:var(--dim);font-family:var(--mono);white-space:nowrap}
+  .jfacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .fact{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;
+        font-family:var(--mono);background:var(--panel2)}
+  .fact b{font-weight:600;color:var(--dim);font-size:10px;text-transform:uppercase;
+          letter-spacing:.08em;display:block;margin-bottom:2px}
+  .fact.hit{border-color:#2b6f46} .fact.miss{border-color:#6f5a2b}
+  .fact.blk{border-color:#5b4a7a} .fact.bad{border-color:#6f2b2b}
+  .jnote{margin-top:12px;font-size:11.5px;color:var(--dim);font-style:italic}
+  /* ---- tabs ---- */
+  .tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid var(--line);
+        overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;
+        color:var(--dim);padding:9px 14px;font-size:13px;white-space:nowrap}
+  .tabs button:hover{color:var(--fg)}
+  .tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+  .tabpane{display:none}
+  .tabpane.on{display:block}
+
+  /* ---- tables ---- */
+  table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+  table.tbl th{text-align:left;color:var(--dim);font-size:10px;text-transform:uppercase;
+       letter-spacing:.09em;font-weight:600;padding:0 8px 7px;border-bottom:1px solid var(--line)}
+  table.tbl td{padding:6px 8px;border-bottom:1px solid #141c26;
+       font-family:var(--mono);overflow-wrap:anywhere}
+  table.tbl td.n{text-align:right;font-variant-numeric:tabular-nums}
+  table.tbl tr:last-child td{border-bottom:0}
+  table.tbl .dim{color:var(--dim)}
+  .bar-inline{display:inline-block;height:6px;border-radius:3px;
+       background:linear-gradient(90deg,var(--accent),var(--accent2));vertical-align:middle;min-width:2px}
+  .tag{display:inline-block;padding:1px 7px;border-radius:5px;font-size:10.5px;
+       border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+  .tag.crit{border-color:#7a2b2b;background:#2a1414;color:#ffb4b4}
+  .tag.high{border-color:#7a5b2b;background:#2a2214;color:#ffd79a}
+  .tag.actor{border-color:#5b4a7a;background:#191428;color:#d5c4ff}
+
+  /* ---- catalog ---- */
+  .catgroup{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px;
+        background:var(--panel)}
+  .catgroup h3{margin:0 0 4px;font-size:14px}
+  .catgroup .blurb{color:var(--dim);font-size:12.5px;margin-bottom:12px}
+  .catrow{display:flex;gap:12px;align-items:flex-start;padding:11px 0;
+        border-top:1px solid #141c26}
+  .catrow:first-of-type{border-top:0}
+  .catrow .info{flex:1;min-width:0}
+  .catrow .nm{font-weight:600;font-size:13px}
+  .catrow .nt{color:var(--dim);font-size:12px;margin-top:3px}
+  .catrow .ap{color:var(--dim);font-size:11px;font-family:var(--mono);margin-top:4px}
+  .catrow .act{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+  .catrow button{white-space:nowrap}
+  .catrow.on{background:#0f1a14;border-radius:9px;padding-left:11px;padding-right:11px;
+        margin:0 -11px}
+  .actorcard{border:1px solid var(--line);border-radius:12px;padding:15px 17px;margin-bottom:14px;
+        background:var(--panel)}
+  .actorcard h3{margin:0 0 6px;font-size:15px;display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+  .actorcard .sum{color:var(--fg);font-size:12.5px;line-height:1.55;margin:9px 0}
+  .actorcard .src{font-size:11.5px;color:var(--dim);margin-top:9px}
+  .actorcard .src a{color:var(--accent);text-decoration:none}
+  .actorcard .src a:hover{text-decoration:underline}
+  .adom{display:flex;gap:9px;align-items:baseline;font-family:var(--mono);font-size:12px;
+        padding:3px 0;border-bottom:1px solid #141c26}
+  .adom:last-child{border-bottom:0}
+  .adom .acc{color:var(--dim);font-size:11px;margin-left:auto;text-align:right}
+
+  /* ---- country TLDs ---- */
+  .cclist{display:grid;gap:7px;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));
+        max-height:360px;overflow:auto;padding:2px}
+  .ccitem{display:flex;align-items:center;gap:8px;border:1px solid var(--line);
+        border-radius:8px;padding:6px 9px;background:var(--panel2);min-width:0}
+  .ccitem.on{border-color:#7a2b2b;background:#241315}
+  .ccitem .code{font-family:var(--mono);font-weight:600;font-size:12.5px}
+  .ccitem .nm{color:var(--dim);font-size:11.5px;overflow:hidden;
+        text-overflow:ellipsis;white-space:nowrap}
+  .ccitem button{margin-left:auto;padding:3px 9px;font-size:11.5px;flex:none}
+  .ccitem.on button{color:#ffb4b4;border-color:#7a2b2b}
+  .ccmore,.ccnote{color:var(--dim);font-size:11.5px;margin-top:8px}
+
+  /* ---- auth ---- */
+  .authwrap{position:fixed;inset:0;z-index:60;display:none;align-items:center;
+        justify-content:center;background:rgba(6,9,13,.93);backdrop-filter:blur(3px)}
+  .authwrap.on{display:flex}
+  .authwrap form{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+        padding:22px 24px;width:min(360px,90vw);display:flex;flex-direction:column;gap:11px}
+  .authwrap h2{margin:0;font-size:15px}
+  .authwrap input{width:100%}
+  .authwrap .err{color:#ff9b9b;font-size:12px;min-height:15px}
+
+  /* ---- activity log ---- */
+  .actrow{display:flex;gap:10px;align-items:baseline;font-size:12px;padding:4px 0;
+        border-bottom:1px solid #141c26;font-family:var(--mono)}
+  .actrow:last-child{border-bottom:0}
+  .actrow .t{color:var(--dim);flex:none;width:66px}
+  .actrow .a{flex:none;width:104px;color:var(--accent)}
+  .actrow .d{color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .actrow.bad .a{color:#ff9b9b}
+
+  /* ---- mobile ---- */
+  @media (max-width:760px){
+    header{padding:11px 13px;gap:9px}
+    h1{font-size:13px}
+    .meta{width:100%;font-size:11px}
+    .spacer{display:none}
+    header button,header select{padding:8px 11px;font-size:12.5px}
+    main{padding:14px 13px 90px}
+    .cards{grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:9px}
+    .card{padding:11px 12px}
+    .card .v{font-size:21px}
+    .grid{grid-template-columns:1fr;gap:12px}
+    .flow{grid-template-columns:1fr !important;gap:9px}
+    .conn{width:34px}
+    #log{height:52vh;font-size:11px}
+    .ln{grid-template-columns:52px 1fr auto;gap:7px}
+    .ln .c{display:none}
+    .blgrid{grid-template-columns:1fr !important}
+    .catrow{flex-direction:column}
+    .catrow .act{align-items:flex-start;flex-direction:row;width:100%}
+    table.tbl{font-size:11.5px}
+    table.tbl td,table.tbl th{padding:6px 4px}
+    .hide-sm{display:none}
+    .tabs{position:sticky;top:0;background:var(--bg);z-index:4;margin:0 -13px 14px;padding:0 13px}
+  }
+  @media (display-mode: standalone){
+    header{padding-top:max(11px, env(safe-area-inset-top))}
+    main{padding-bottom:max(24px, env(safe-area-inset-bottom))}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Unbound <span>DNS</span></h1>
+  <div class="pill" id="pill">connecting…</div>
+  <div class="pill warn" id="logwarn" style="display:none">analytics stalled</div>
+  <div class="meta" id="meta"></div>
+  <div class="spacer"></div>
+  <button id="btnLogout" style="display:none">Sign out</button>
+  <button id="btnReload">Reload config</button>
+  <button id="btnFlush" class="primary">Flush cache</button>
+</header>
+
+<main>
+  <div class="banner" id="banner"></div>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="overview" class="on">Overview</button>
+    <button data-tab="analytics">Analytics</button>
+    <button data-tab="blocking">Blocking</button>
+    <button data-tab="actors">Actors</button>
+  </nav>
+
+  <div class="tabpane on" id="tab-overview">
+  <section class="cards" id="cards"></section>
+
+  <div class="grid">
+    <div>
+      <div class="panel">
+        <h2>Query rate <span class="tail" id="rateTail"></span></h2>
+        <svg class="spark" id="spark" preserveAspectRatio="none"></svg>
+      </div>
+      <div class="panel">
+        <h2>Live queries <span class="tail">
+          <label class="hint" style="margin-right:9px;display:inline-flex;align-items:center;
+                 gap:5px;cursor:pointer;text-transform:none;letter-spacing:0">
+            <input type="checkbox" id="hideProbes" checked> hide internal probes
+          </label>
+          <select id="filter" style="padding:3px 7px;font-size:11px">
+            <option value="all">all</option>
+            <option value="query">queries</option>
+            <option value="blocked">blocked</option>
+            <option value="validated">validated</option>
+            <option value="problems">problems</option>
+          </select></span></h2>
+        <div id="log"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <h2>Responses by rcode</h2>
+        <div class="rc" id="rcodes"><div class="hint">no data yet</div></div>
+      </div>
+      <div class="panel">
+        <h2>Cache contents <span class="tail">
+          <button id="btnCache" style="padding:3px 9px;font-size:11px">Load sample</button></span></h2>
+        <pre id="cache">Not loaded. Dumps a bounded slice of unbound's RRset/message cache.</pre>
+      </div>
+    </div>
+  </div>
+
+  <section class="panel" id="journey">
+    <div class="jhead">
+      <h2>Resolution journey</h2>
+      <span class="sub" id="jsub"></span>
+      <button id="jclose">Close</button>
+    </div>
+    <div id="jflow"></div>
+    <div class="jfacts" id="jfacts"></div>
+    <div class="jnote" id="jnote"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Recent changes <span class="tail hint">every mutation, with who and the outcome</span></h2>
+    <div id="audit"><div class="hint">loading…</div></div>
+  </section>
+  </div><!-- /overview -->
+
+  <div class="tabpane" id="tab-blocking">
+  <section class="panel">
+    <h2>Blocklists by threat model <span class="tail hint" id="catSummary"></span></h2>
+    <div class="hint" style="margin-bottom:13px">
+      Pick what you actually want gone. Lists download on demand, are stored
+      separately, and apply immediately — remove one and only its domains go.
+      Installed lists are re-downloaded automatically; unbound is only reloaded
+      when a list's contents actually changed.
+    </div>
+    <div class="blrow" style="margin:0 0 12px">
+      <button id="catRefresh">Refresh lists now</button>
+      <span style="display:flex;align-items:center;gap:6px">
+        <span class="hint">re-download</span>
+        <select id="catEvery" style="padding:5px 9px;font-size:12px">
+          <option value="0">off</option>
+          <option value="6">every 6h</option>
+          <option value="12">every 12h</option>
+          <option value="24">daily</option>
+          <option value="72">every 3 days</option>
+          <option value="168">weekly</option>
+        </select>
+      </span>
+      <span class="hint" id="catFresh"></span>
+    </div>
+    <div id="catWrap"><div class="hint">loading…</div></div>
+  </section>
+  <section class="panel">
+    <h2>State backup <span class="tail hint">the blocklist lives in a Docker volume</span></h2>
+    <div class="hint" style="margin-bottom:12px">
+      Export writes one JSON envelope with every list, the catalog metadata,
+      settings and the analytics counters. Import validates the whole file
+      first — one bad domain rejects it and changes nothing — then regenerates
+      and reloads through the same checkconf gate as every other change.
+      Keep the file outside this machine: the volume is what a Docker data
+      reset destroys.
+    </div>
+    <div class="blrow">
+      <button id="stExport">Export to file</button>
+      <button id="stImport">Import from file…</button>
+      <input type="file" id="stFile" accept="application/json,.json" style="display:none">
+      <span class="hint" id="stNote"></span>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Country TLDs <span class="tail hint" id="ccCount"></span></h2>
+    <div class="hint" style="margin-bottom:13px">
+      Block a whole country's namespace: one rule covers the TLD and every
+      domain beneath it, so <b>.ru</b> also answers <span
+      style="font-family:var(--mono)">mail.yandex.ru</span> locally. Not a
+      substitute for malware lists — this is coarse, and it is how you stop a
+      whole region of the web from resolving at once. Some ccTLDs are used as
+      global suffixes (<span style="font-family:var(--mono)">.io</span>,
+      <span style="font-family:var(--mono)">.co</span>,
+      <span style="font-family:var(--mono)">.ai</span>, …) and are flagged;
+      blocking those breaks ordinary browsing. Allowlist entries still win over
+      a blocked TLD, so a single site can be re-opened inside a country.
+    </div>
+    <div class="blrow" style="margin:0 0 12px">
+      <input id="ccSearch" placeholder="filter: russia, .ru, cn…" autocomplete="off" spellcheck="false">
+      <select id="ccRisk" style="padding:5px 9px;font-size:12px">
+        <option value="all">all countries</option>
+        <option value="blocked">blocked only</option>
+        <option value="high">global-suffix only</option>
+      </select>
+      <button id="ccClear">Unblock all</button>
+      <span class="hint" id="ccSel"></span>
+    </div>
+    <div class="chips" id="ccBlocked" style="margin-bottom:12px;max-height:none"></div>
+    <div class="cclist" id="ccWrap"><div class="hint">loading…</div></div>
+    <div class="ccnote" id="ccNote"></div>
+  </section>
+  <section class="panel">
+    <h2>Blocklist <span class="tail hint" id="blEff"></span></h2>
+    <div class="blrow" style="margin-bottom:12px;align-items:center;gap:10px;flex-wrap:wrap">
+      <span class="hint" id="blLast" style="flex:1;min-width:240px">no applies recorded yet</span>
+      <button id="blUndo" disabled title="Restore the blocklist config that was active before the last apply">Undo last apply</button>
+    </div>
+    <div class="blgrid">
+      <div class="blcol">
+        <h3>Blocked by hand <span class="hint" id="blManualN"></span></h3>
+        <div class="blrow">
+          <input id="blInput" placeholder="ads.example.com" autocomplete="off" spellcheck="false">
+          <button id="blAdd">Block</button>
+        </div>
+        <div class="chips" id="blManualList" style="margin-top:10px"></div>
+      </div>
+
+      <div class="blcol">
+        <h3>Allowlist overrides <span class="hint" id="blAllowN"></span></h3>
+        <div class="blrow">
+          <input id="blAllowInput" placeholder="good.example.com" autocomplete="off" spellcheck="false">
+          <button id="blAllowAdd">Allow</button>
+        </div>
+        <div class="chips" id="blAllowList" style="margin-top:10px"></div>
+      </div>
+
+      <div class="blcol">
+        <h3>Import a list <span class="hint" id="blImportedN"></span></h3>
+        <textarea id="blImportText" spellcheck="false"
+          placeholder="One domain per line, or a hosts file:&#10;0.0.0.0 ads.example.com"></textarea>
+        <div class="blrow">
+          <input id="blImportUrl" placeholder="…or https://example.com/hosts" autocomplete="off" spellcheck="false">
+          <button id="blImport">Import</button>
+        </div>
+        <div class="blrow">
+          <button id="blImportClear">Clear imported</button>
+          <label class="hint"><input type="checkbox" id="blReplace"> replace instead of merge</label>
+          <span style="display:flex;align-items:center;gap:6px;margin-left:auto;white-space:nowrap">
+            <span class="hint">Block mode</span>
+            <select id="blMode" style="padding:5px 9px;font-size:12px">
+              <option value="nxdomain">NXDOMAIN</option>
+              <option value="refuse">REFUSED</option>
+              <option value="null">Sinkhole 0.0.0.0</option>
+            </select>
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+  </div><!-- /blocking -->
+
+  <div class="tabpane" id="tab-analytics">
+    <section class="panel">
+      <h2>Most blocked domains <span class="tail hint" id="anSince"></span></h2>
+      <table class="tbl" id="anBlocked"><tbody><tr><td class="dim">collecting data…</td></tr></tbody></table>
+    </section>
+
+    <div class="grid">
+      <section class="panel">
+        <h2>Who owns them <span class="tail hint" id="anCoverage"></span></h2>
+        <table class="tbl" id="anCompanies"></table>
+      </section>
+      <section class="panel">
+        <h2>What kind of tracking</h2>
+        <div class="rc" id="anCats"><div class="hint">no data yet</div></div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <h2>Response time <span class="tail hint" id="anLatLbl"></span></h2>
+      <div id="anLat" class="lat"><div class="hint">no replies collected yet</div></div>
+    </section>
+
+    <div class="grid">
+      <section class="panel">
+        <h2>Queries per hour <span class="tail hint" id="anTimelineLbl"></span></h2>
+        <svg class="spark" id="anTimeline" preserveAspectRatio="none"></svg>
+      </section>
+      <section class="panel">
+        <h2>Clients <span class="tail hint">who is asking</span></h2>
+        <table class="tbl" id="anClients"></table>
+      </section>
+    </div>
+
+    <section class="panel">
+      <h2>Most requested, not blocked <span class="tail hint">your normal traffic</span></h2>
+      <table class="tbl" id="anAllowed"></table>
+    </section>
+  </div>
+
+  <div class="tabpane" id="tab-actors">
+    <section class="panel">
+      <h2>Documented actors <span class="tail hint" id="acUpdated"></span></h2>
+      <div class="hint" style="margin-bottom:12px">
+        Every entry cites a published primary source and lists only domains the actor
+        operates. Country is provenance from that source, not a blocking rule —
+        these actors serve from global CDNs, so a country filter would miss them.
+      </div>
+      <div id="acList"><div class="hint">loading…</div></div>
+    </section>
+  </div>
+</main>
+
+<div class="authwrap" id="authwrap">
+  <form id="authform">
+    <h2>This dashboard is locked</h2>
+    <div class="hint">It accepts changes over your LAN, so it needs
+      DASHBOARD_TOKEN from .env. It is kept in an HttpOnly cookie and never in
+      this page's storage.</div>
+    <input id="authToken" type="password" autocomplete="current-password"
+           placeholder="dashboard token">
+    <button class="primary" type="submit">Unlock</button>
+    <div class="err" id="authErr"></div>
+  </form>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let logOffset = 0;
+const MAX_LINES = 400;
+
+function toast(msg, isErr) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (isErr ? ' err' : '');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.className = 'toast'; }, 3200);
+}
+function banner(msg) {
+  const b = $('banner');
+  if (!msg) { b.className = 'banner'; return; }
+  b.textContent = msg; b.className = 'banner show';
+}
+const n = (v) => (v ?? 0).toLocaleString();
+const fmtBytes = (b) => {
+  if (!b) return '0 B';
+  const u = ['B','KB','MB','GB']; let i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return b.toFixed(i ? 1 : 0) + ' ' + u[i];
+};
+const fmtUptime = (s) => {
+  s = Math.floor(s || 0);
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return (d ? d + 'd ' : '') + (h ? h + 'h ' : '') + m + 'm ' + (s % 60) + 's';
+};
+const hhmmss = (epoch) => new Date(epoch * 1000).toLocaleTimeString([], {hour12: false});
+const fmtSince = (epoch) => epoch
+  ? new Date(epoch * 1000).toLocaleString([], {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'})
+  : '';
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const text = await r.text();
+  let d;
+  try { d = JSON.parse(text); } catch { d = { ok: false, error: text.slice(0, 200) }; }
+  // The shell itself is public so the login form can render; everything else
+  // under /api/ is gated when a token is configured.
+  if (path !== '/api/health' && path !== '/api/login' && path.startsWith('/api/')) {
+    if (r.status === 401) {
+      authNeeded(true);
+      return Object.assign(d, { ok: false, error: d.error || 'not signed in' });
+    }
+    if (r.status === 403) toast('Refused: cross-origin request', true);
+    else if (r.status === 415) toast('Refused: this endpoint only takes application/json', true);
+    else if (r.status < 400) authNeeded(false);
+  }
+  return d;
+}
+
+function authNeeded(on) {
+  $('authwrap').classList.toggle('on', on);
+  $('btnLogout').style.display = on ? 'none' : '';
+  if (on) setTimeout(() => { try { $('authToken').focus(); } catch (e) {} }, 40);
+}
+
+$('authform').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const tok = $('authToken').value.trim();
+  if (!tok) return;
+  $('authErr').textContent = '';
+  const r = await api('/api/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: tok }),
+  });
+  if (!r.ok) { $('authErr').textContent = r.error || 'refused'; return; }
+  $('authToken').value = '';
+  authNeeded(false);
+  await Promise.all([pollSummary(), loadAudit(), loadBlocklist()]);
+  toast('Unlocked');
+});
+
+$('btnLogout').addEventListener('click', async () => {
+  await api('/api/logout', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+  });
+  authNeeded(true);
+  toast('Signed out');
+});
+
+/* ------------------------------------------------------------------ cards */
+function renderCards(s) {
+  const t = s.totals || {};
+  const blm = (s.blocklist && s.blocklist.mode) || 'nxdomain';
+  const modeLabel = { nxdomain: 'blocked with NXDOMAIN', refuse: 'blocked with REFUSED',
+                      null: 'sinkholed to 0.0.0.0' }[blm] || blm;
+  const cards = [
+    ['Queries answered', n(t.queries_cumulative ?? t.queries),
+      (t.cumulative_since ? 'since server start ' + fmtSince(t.cumulative_since) + ' · ' : '') +
+      n(t.queries) + ' since last reload · ' + n(t.recursions) + ' recursions', 'acc'],
+    ['Query rate', (s.qps ?? 0).toFixed(1), 'per second (5s avg)', ''],
+    ['Cache hit rate', (t.hit_rate ?? 0) + '%',
+      n(t.cachehits) + ' hits / ' + n(t.cachemiss) + ' misses' +
+      (t.expired_served ? ' · ' + n(t.expired_served) + ' expired served' : '') +
+      ((s.resilience && s.resilience.serve_expired === false)
+        ? ' · ⚠ serve-expired off' : '') +
+      ((s.resilience && s.resilience.prefetch === false)
+        ? ' · ⚠ prefetch off' : ''),
+      ((t.hit_rate >= 60 || !t.hit_rate) &&
+       !(s.resilience && (s.resilience.serve_expired === false || s.resilience.prefetch === false))
+        ? 'ok' : 'warn')],
+    ['DNSSEC validated', n(t.secure), n(t.bogus) + ' bogus rejected',
+      (t.bogus > 0 ? 'bad' : 'ok')],
+    ['Blocked domains', n(t.blocked_domains), modeLabel, 'blk'],
+    ['Recursion time',
+      (s.latency && s.latency.p95 != null) ? s.latency.p95 + ' ms'
+        : ((t.recursion_avg ?? 0) + ' ms'),
+      (s.latency && s.latency.n)
+        ? 'p95 last 5 min · p50 ' + (s.latency.p50 ?? '?') + ' ms · ' +
+          (s.latency.servfail_rate ?? 0) + '% SERVFAIL · ' + n(s.latency.n) + ' replies'
+        : ('median ' + (t.recursion_median ?? 0) + ' ms (no reply lines yet)'), ''],
+    ['Memory (rrset+msg)', fmtBytes((t.mem_rrset || 0) + (t.mem_msg || 0)),
+      'total ' + fmtBytes(t.mem_total || ((t.mem_rrset || 0) + (t.mem_msg || 0))), ''],
+    ['Uptime', fmtUptime(s.status && s.status.uptime ? parseFloat(s.status.uptime) : t.uptime),
+      'v' + ((s.status && s.status.version) || '?') + ' · ' + ((s.status && s.status.threads) || '?') + ' threads', ''],
+  ];
+  $('cards').innerHTML = cards.map(([k, v, sub, cls]) =>
+    `<div class="card"><div class="k">${k}</div><div class="v ${cls}">${v}</div><div class="s">${sub}</div></div>`
+  ).join('');
+}
+
+/* -------------------------------------------------------------- sparkline */
+function renderSpark(series) {
+  const w = 1000, h = 78, pts = series.length ? series : [0];
+  const max = Math.max(1, ...pts);
+  const step = pts.length > 1 ? w / (pts.length - 1) : w;
+  const coords = pts.map((v, i) => [i * step, h - (v / max) * (h - 10) - 3]);
+  const line = coords.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+  const area = `0,${h} ` + line + ` ${w},${h}`;
+  $('spark').setAttribute('viewBox', `0 0 ${w} ${h}`);
+  $('spark').innerHTML =
+    `<polygon points="${area}" fill="rgba(63,208,201,.13)"></polygon>` +
+    `<polyline points="${line}" fill="none" stroke="#3fd0c9" stroke-width="2" ` +
+    `stroke-linejoin="round" vector-effect="non-scaling-stroke"></polyline>`;
+  $('rateTail').textContent = 'peak ' + max.toFixed(1) + '/s · ' + pts.length + ' samples';
+}
+
+/* ----------------------------------------------------------------- rcodes */
+function renderRcodes(rc) {
+  const total = Object.values(rc).reduce((a, b) => a + b, 0);
+  const el = $('rcodes');
+  if (!total) { el.innerHTML = '<div class="hint">no data yet</div>'; return; }
+  el.innerHTML = Object.entries(rc)
+    .filter(([, v]) => v > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => {
+      const pct = (100 * v / total);
+      const col = (k === 'SERVFAIL' || k === 'REFUSED') ? 'background:linear-gradient(90deg,#ff6b6b,#c98bff)'
+                : k === 'NXDOMAIN' ? 'background:linear-gradient(90deg,#c98bff,#7c8cff)' : '';
+      return `<div class="row"><span>${k}</span>` +
+             `<span class="bar"><i style="width:${pct.toFixed(1)}%;${col}"></i></span>` +
+             `<span class="n">${n(v)}</span></div>`;
+    }).join('');
+}
+
+/* -------------------------------------------------------------------- log */
+/* Queries sourced from 127.0.0.1 or from this dashboard container originate
+   inside the stack itself -- the image's HEALTHCHECK probe, and the
+   dashboard's own PTR/answer lookups. Real queries from other machines carry
+   their own addresses. */
+let selfIps = ['127.0.0.1', '::1'];
+const isInternal = (c) => selfIps.indexOf(c) !== -1;
+
+/* Docker Desktop for macOS rewrites the source address of everything it
+   forwards into a container, using a different address per transport:
+
+     UDP -> an address inside 172.64.0.0/13. This is NOT a stable constant:
+            it changes when the container is recreated. ARIN registers that
+            block to Cloudflare, but NOTHING routes there.
+     TCP -> 192.168.65.1    Docker Desktop's documented gateway.
+
+   Both mean "this host" when the resolver is only published on loopback.
+   Match the UDP one by CIDR, never by exact address. */
+const isDockerUdp = (c) => /^172\.(6[4-9]|7[01])\./.test(c || '');
+const CLIENT_LABELS = {
+  '192.168.65.1':  { name: 'this host', tag: 'docker tcp' },
+};
+const clientLabel = (c) => (isDockerUdp(c) ? 'this host'
+  : (CLIENT_LABELS[c] ? CLIENT_LABELS[c].name : c));
+const clientTag = (c) => (isDockerUdp(c) ? 'docker udp'
+  : (CLIENT_LABELS[c] ? CLIENT_LABELS[c].tag
+    : (isInternal(c) ? 'internal' : null)));
+
+function applyProbeFilter() {
+  const hide = $('hideProbes').checked;
+  for (const row of $('log').children) {
+    if (row.dataset && isInternal(row.dataset.client)) {
+      row.style.display = hide ? 'none' : '';
+    }
+  }
+}
+$('hideProbes').addEventListener('change', applyProbeFilter);
+
+function addLines(entries) {
+  const box = $('log');
+  const mode = $('filter').value;
+  const hideProbes = $('hideProbes').checked;
+  const frag = document.createDocumentFragment();
+  for (const e of entries) {
+    if (hideProbes && isInternal(e.client)) continue;
+    if (mode === 'query' && e.kind !== 'query') continue;
+    if (mode === 'blocked' && e.kind !== 'blocked') continue;
+    if (mode === 'validated' && e.kind !== 'validated') continue;
+    if (mode === 'problems' && !['error', 'warning', 'bogus', 'blocked'].includes(e.kind)) continue;
+    const d = document.createElement('div');
+    d.className = 'ln ' + e.kind;
+    if (e.name) {
+      d.dataset.t = e.t;
+      d.dataset.client = e.client || '';
+      d.dataset.name = e.name;
+      d.dataset.qtype = e.qtype || '';
+      d.title = 'Click to trace this resolution';
+      // Query names come from whoever sent the query, so a LAN client with no
+      // token can inject markup into this innerHTML. Escape every field. R1.
+      d.innerHTML = `<span class="t">${hhmmss(e.t)}</span><span class="c">${esc(clientLabel(e.client))}</span>` +
+                    `<span class="q">${esc(e.name)}</span><span class="ty">${esc(e.qtype || '')}</span>`;
+    } else {
+      d.innerHTML = `<span class="t">${hhmmss(e.t)}</span><span class="c">${esc(e.level)}</span>` +
+                    `<span class="q">${esc(e.text)}</span><span class="ty"></span>`;
+    }
+    frag.prepend(d);
+  }
+  box.prepend(frag);
+  while (box.childElementCount > MAX_LINES) box.lastElementChild.remove();
+}
+$('filter').addEventListener('change', () => { $('log').innerHTML = ''; });
+
+/* ---------------------------------------------------------------- polling */
+async function pollSummary() {
+  const s = await api('/api/summary');
+  if (!s.ok) {
+    $('pill').className = 'pill down';
+    $('pill').textContent = 'unreachable';
+    banner('Cannot reach unbound-control: ' + (s.error || 'unknown error') +
+           ' — check that the control certificates exist in ./unbound/var and that unbound is running.');
+    return;
+  }
+  banner('');
+  // Deliberately not the shared banner: pollSummary clears it every 2 s.
+  const lw = $('logwarn');
+  lw.style.display = s.log_error ? '' : 'none';
+  if (s.log_error) lw.title = s.log_error;
+  const st = s.status, t = s.totals;
+  if (s.self_ips && s.self_ips.length) {
+    selfIps = s.self_ips.concat(['127.0.0.1', '::1']);
+  }
+  $('pill').className = 'pill up';
+  $('pill').textContent = 'resolving';
+  $('meta').textContent = 'v' + st.version + ' · ' + st.threads + ' threads · up ' + fmtUptime(parseFloat(st.uptime));
+  renderCards(s);
+  renderSpark(s.series || []);
+  renderRcodes(s.rcodes || {});
+}
+
+async function pollLog() {
+  const r = await api('/api/log?offset=' + logOffset);
+  if (!r.ok) return;
+  logOffset = r.offset;
+  if (r.entries && r.entries.length) addLines(r.entries);
+}
+
+/* --------------------------------------------------------- resolution journey */
+const esc = (s) => String(s == null ? '' : s).replace(/[<>&]/g, c =>
+  ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
+
+$('log').addEventListener('click', (ev) => {
+  const row = ev.target.closest('.ln');
+  if (row && row.dataset && row.dataset.name) openJourney(row.dataset);
+});
+$('jclose').addEventListener('click', () => $('journey').classList.remove('on'));
+
+async function openJourney(ds) {
+  const j = $('journey');
+  j.classList.add('on');
+  $('jsub').textContent = ds.name + '  ' + ds.qtype + '  ← ' + ds.client;
+  $('jflow').innerHTML = '<div class="hint">reconstructing the resolution…</div>';
+  $('jfacts').innerHTML = '';
+  $('jnote').textContent = '';
+  j.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+  const qs = new URLSearchParams({ t: ds.t, client: ds.client,
+                                  name: ds.name, qtype: ds.qtype });
+  const d = await api('/api/journey?' + qs.toString());
+  if (!d.ok) { $('jflow').innerHTML = '<div class="hint">' + esc(d.error || 'failed') + '</div>'; return; }
+  renderJourney(d);
+}
+
+function stepLabel(i, t) {
+  const n = i + 2;                       // 1 is the query into the resolver
+  if (t.kind === 'root') return n + ' · ask root';
+  if (!t.on_path) return n + ' · resolve NS name';
+  if (t.kind === 'tld') return n + ' · referral';
+  return n + ' · answer';
+}
+
+function renderJourney(d) {
+  const q = d.query || {};
+  const path = d.path || [];
+  // The flow shows the delegation chain for this name. Any other tier is a
+  // supporting lookup (resolving a nameserver's own hostname), summarised below.
+  const onPath = path.filter(t => t.on_path);
+  const supporting = path.filter(t => !t.on_path);
+
+  const tiers = onPath.map((t, i) => {
+    const srv = (t.servers || []).map(s => {
+      const nm = s.name ? esc(s.name) : '<span style="color:var(--dim)">(no PTR)</span>';
+      const ip = (s.name && s.ip) ? `<span class="ip">${esc(s.ip)}</span>` : '';
+      return `<div class="srv"><span class="nm">${nm}</span>${ip}</div>`;
+    }).join('');
+    const extra = (t.total && t.servers && t.total > t.servers.length)
+      ? ` <span style="color:var(--dim)">(+${t.total - t.servers.length} more)</span>` : '';
+    return `<div class="tier">
+        <div class="conn"><span class="step">${stepLabel(i, t)}</span></div>
+        <div class="node ${t.kind}">
+          <div class="t">${t.kind} · ${esc(t.zone === '.' ? 'root' : t.zone)}${extra}</div>
+          <div style="margin-top:6px">${srv || '<div class="hint">none</div>'}</div>
+        </div>
+      </div>`;
+  }).join('');
+
+  const mode = d.blocked ? 'blocked by a local zone — never left the box'
+             : d.cache === 'hit' ? 'answered from cache'
+             : d.cache === 'miss' ? 'recursed from the root'
+             : 'no upstream lookup recorded';
+  const dnssec = (d.dnssec && d.dnssec.validated) ? ' · DNSSEC validated' : '';
+
+  $('jflow').innerHTML = `
+    <div class="flow">
+      <div class="node client">
+        <div class="t">client</div>
+        <div class="v">${esc(q.client)}</div>
+      </div>
+      <div class="qlink"><span>1 · query</span><div class="arrow"></div></div>
+      <div class="node resolver">
+        <div class="t">unbound resolver</div>
+        <div class="v">${esc(q.name)} ${esc(q.qtype)}</div>
+        <div style="margin-top:6px;font-size:11px;color:var(--dim)">${mode}${dnssec}</div>
+      </div>
+      <div class="tiers">${tiers || '<div class="hint">No upstream servers — nothing left the box.</div>'}</div>
+    </div>`;
+
+  const r = d.reply || {};
+  const ans = d.answer || {};
+  const facts = [
+    `<span class="fact"><b>rcode</b>${esc(r.rcode || ans.rcode || '—')}</span>`,
+    (r.elapsed !== undefined) ? `<span class="fact"><b>resolve time</b>${(r.elapsed * 1000).toFixed(1)} ms</span>` : '',
+    (r.size !== undefined) ? `<span class="fact"><b>reply size</b>${r.size} B</span>` : '',
+    `<span class="fact ${d.cache === 'hit' ? 'hit' : d.cache === 'miss' ? 'miss' : ''}">
+       <b>cache</b>${d.cache.toUpperCase()}</span>`,
+    `<span class="fact ${(d.dnssec && d.dnssec.validated) ? 'hit' : 'bad'}">
+       <b>dnssec</b>${(d.dnssec && d.dnssec.validated) ? 'validated' : 'not validated'}</span>`,
+    d.blocked ? '<span class="fact blk"><b>blocked</b>yes</span>' : '',
+    (d.dnssec && d.dnssec.chain && d.dnssec.chain.length)
+      ? `<span class="fact"><b>ds chain</b>${esc(d.dnssec.chain.join(' \u2192 '))}</span>` : '',
+    (ans.records && ans.records.length)
+      ? `<span class="fact"><b>answer</b>${esc(ans.records.slice(0, 3).join(', '))}</span>` : '',
+  ].filter(Boolean).join('');
+  $('jfacts').innerHTML = facts;
+
+  const hops = onPath.length
+    ? onPath.length + ' hop' + (onPath.length === 1 ? '' : 's') + ' on the chain (' +
+      onPath.map(t => t.zone === '.' ? 'root' : t.zone).join(' \u2192 ') + ')'
+    : 'no upstream hops';
+  const supp = supporting.length
+    ? '  ·  +' + supporting.length + ' supporting lookup' +
+      (supporting.length === 1 ? '' : 's') + ' resolving NS names (' +
+      supporting.slice(0, 4).map(t => t.zone).join(', ') +
+      (supporting.length > 4 ? '\u2026' : '') + ')'
+    : '';
+  $('jnote').textContent = hops + supp + '  ·  path source: ' + d.path_source;
+}
+
+function chipList(list, kind) {
+  return list.map(d =>
+    `<span class="chip"><b>${d}</b><button data-kind="${kind}" data-d="${d}" title="remove">\u00d7</button></span>`
+  ).join('') || '<span class="hint">none yet</span>';
+}
+
+async function loadBlocklist() {
+  const r = await api('/api/blocklist');
+  if (!r.ok) return;
+  $('blManualList').innerHTML = chipList(r.manual || [], 'manual');
+  $('blAllowList').innerHTML = chipList(r.allow || [], 'allow');
+  $('blManualN').textContent = (r.manual || []).length + ' manual';
+  $('blAllowN').textContent = (r.allow || []).length + ' overriding';
+  $('blImportedN').textContent = (r.imported_count || 0).toLocaleString() + ' imported';
+  $('blEff').textContent = (r.effective || 0).toLocaleString() + ' domains blocked';
+  if (document.activeElement !== $('blMode')) $('blMode').value = r.mode;
+  const la = r.last_apply, undo = $('blUndo'), last = $('blLast');
+  undo.disabled = !r.can_revert;
+  if (la) {
+    const v = la.verify;
+    const vtxt = (v && typeof v === 'object')
+      ? (v.ok ? 'verified ' + ((v.probes || []).length || 3) + '/3' : 'verify failed')
+      : (v === 'timeout' ? 'verify timeout' : (v ? String(v) : 'no verify'));
+    const d = (la.delta == null) ? '' :
+      ' \u00b7 ' + (la.delta > 0 ? '+' : '') + la.delta.toLocaleString() + ' domains';
+    last.textContent = 'Last apply ' + new Date((la.ts || 0) * 1000).toLocaleString() +
+      ' \u00b7 ' + String(la.sha256 || '').slice(0, 8) + d + ' \u00b7 ' + vtxt +
+      ' \u00b7 ' + (la.reload_ms || 0) + 'ms';
+    undo.textContent = 'Undo last apply \u2192 ' + String(la.prev_sha256 || '').slice(0, 8);
+    undo.title = 'Restore blocklist.conf.prev (' + String(la.prev_sha256 || '').slice(0, 12) + ')';
+  } else {
+    last.textContent = 'No applies recorded yet';
+    undo.textContent = 'Undo last apply';
+  }
+}
+
+async function blPost(path, body, okMsg) {
+  const r = await api(path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) { toast(r.error || 'failed', true); return r; }
+  await loadBlocklist();
+  toast(okMsg + ' \u00b7 ' + (r.effective || 0).toLocaleString() + ' blocked \u00b7 reload ' +
+        (r.reload_ms || 0) + 'ms', !r.reloaded);
+  return r;
+}
+
+$('blUndo').addEventListener('click', async () => {
+  const label = $('blUndo').textContent;
+  if (!confirm(label + '?')) return;
+  const r = await api('/api/blocklist/revert', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+  });
+  if (!r.ok) { toast(r.error || 'revert failed', true); return; }
+  await loadBlocklist();
+  toast('Restored previous blocklist \u00b7 ' + (r.effective || 0).toLocaleString() +
+        ' blocked \u00b7 reload ' + (r.reload_ms || 0) + 'ms', !r.reloaded);
+});
+
+$('blManualList').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-d]'); if (!b) return;
+  blPost('/api/blocklist', { action: 'remove', domain: b.dataset.d }, 'Unblocked ' + b.dataset.d);
+});
+$('blAllowList').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-d]'); if (!b) return;
+  blPost('/api/blocklist/allow', { action: 'remove', domain: b.dataset.d },
+         'No longer overriding ' + b.dataset.d);
+});
+
+async function addManual() {
+  const v = $('blInput').value.trim(); if (!v) return;
+  const r = await blPost('/api/blocklist', { action: 'add', domain: v }, 'Blocking ' + v);
+  if (r && r.ok) $('blInput').value = '';
+}
+async function addAllow() {
+  const v = $('blAllowInput').value.trim(); if (!v) return;
+  const r = await blPost('/api/blocklist/allow', { action: 'add', domain: v }, 'Allowing ' + v);
+  if (r && r.ok) $('blAllowInput').value = '';
+}
+$('blAdd').addEventListener('click', addManual);
+$('blInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') addManual(); });
+$('blAllowAdd').addEventListener('click', addAllow);
+$('blAllowInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') addAllow(); });
+
+$('blMode').addEventListener('change', () =>
+  blPost('/api/blocklist/mode', { mode: $('blMode').value }, 'Block mode: ' + $('blMode').value));
+
+$('blImport').addEventListener('click', async () => {
+  const text = $('blImportText').value.trim();
+  const url = $('blImportUrl').value.trim();
+  if (!text && !url) { toast('Paste a list or give a URL first', true); return; }
+  toast(url ? 'Fetching ' + url + ' …' : 'Importing…');
+  const r = await api('/api/blocklist/import', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: text, url: url, replace: $('blReplace').checked }),
+  });
+  if (!r.ok) { toast(r.error || 'import failed', true); return; }
+  $('blImportText').value = ''; $('blImportUrl').value = '';
+  await loadBlocklist();
+  toast('Imported ' + (r.added || 0).toLocaleString() + ' new of ' +
+        (r.parsed || 0).toLocaleString() + ' parsed \u00b7 ' +
+        (r.effective || 0).toLocaleString() + ' blocked \u00b7 reload ' + (r.reload_ms || 0) + 'ms');
+});
+
+$('blImportClear').addEventListener('click', () =>
+  blPost('/api/blocklist/imported', { action: 'clear' }, 'Imported list cleared'));
+
+$('btnFlush').addEventListener('click', async () => {
+  toast('Flushing cache…');
+  const r = await api('/api/flush', { method: 'POST' });
+  toast(r.ok ? 'Cache flushed' : ('Flush failed: ' + (r.output || r.error)), !r.ok);
+});
+$('btnReload').addEventListener('click', async () => {
+  toast('Reloading config…');
+  const r = await api('/api/reload', { method: 'POST' });
+  toast(r.ok ? 'Config reloaded' : ('Reload failed: ' + (r.output || r.error)), !r.ok);
+});
+$('btnCache').addEventListener('click', async () => {
+  $('cache').textContent = 'Loading…';
+  const r = await api('/api/cache?limit=200');
+  $('cache').textContent = r.ok ? (r.lines.join('\n') || 'cache is empty')
+                                : ('failed: ' + (r.error || ''));
+});
+
+/* -------------------------------------------------------------------- tabs */
+function showTab(name) {
+  for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.tab === name);
+  for (const p of document.querySelectorAll('.tabpane'))
+    p.classList.toggle('on', p.id === 'tab-' + name);
+  if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+  if (name === 'analytics') loadAnalytics();
+  if (name === 'blocking') { loadBlocklist(); loadCatalog(); loadCountries(); }
+  if (name === 'actors') loadActors();
+}
+$('tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-tab]');
+  if (b) showTab(b.dataset.tab);
+});
+
+function sparkInto(el, values, labelEl, unit) {
+  const w = 1000, h = 78, pts = (values && values.length) ? values : [0];
+  const max = Math.max(1, ...pts);
+  const step = pts.length > 1 ? w / (pts.length - 1) : w;
+  const coords = pts.map((v, i) => [i * step, h - (v / max) * (h - 10) - 3]);
+  const line = coords.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+  el.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  el.innerHTML = `<polygon points="0,${h} ${line} ${w},${h}" fill="rgba(63,208,201,.13)"></polygon>` +
+    `<polyline points="${line}" fill="none" stroke="#3fd0c9" stroke-width="2" ` +
+    `stroke-linejoin="round" vector-effect="non-scaling-stroke"></polyline>`;
+  if (labelEl) labelEl.textContent = `peak ${max.toLocaleString()} ${unit || ''} · ${pts.length} buckets`;
+}
+
+function bar(count, max, px) {
+  const w = Math.max(2, Math.round((px || 56) * count / Math.max(1, max)));
+  return `<span class="bar-inline" style="width:${w}px"></span>`;
+}
+const ownerCell = (o) => o
+  ? `${esc(o.company)} <span class="dim">${esc(o.category)}</span>`
+  : '<span class="dim">unattributed</span>';
+
+/* --------------------------------------------------------------- analytics */
+async function loadAnalytics() {
+  const a = await api('/api/analytics?limit=15');
+  if (!a.ok) {
+    $('anBlocked').innerHTML = '<tbody><tr><td class="dim">' + esc(a.error || 'unavailable') + '</td></tr></tbody>';
+    return;
+  }
+  // A tailer that cannot read its log freezes every number on this page, so say
+  // it out loud rather than showing yesterday's totals as if they were live.
+  const lw = $('logwarn');
+  lw.style.display = a.log_error ? '' : 'none';
+  if (a.log_error) lw.title = a.log_error;
+  const since = a.since ? new Date(a.since * 1000).toLocaleString() : 'just now';
+  $('anSince').textContent = `${a.queries.toLocaleString()} queries · ` +
+    `${a.blocked.toLocaleString()} blocked (${a.block_rate}%) · since ${since}`;
+
+  const maxB = Math.max(1, ...a.top_blocked.map(r => r.count));
+  $('anBlocked').innerHTML =
+    '<thead><tr><th>Domain</th><th class="hide-sm">Owner</th><th class="n">Blocked</th></tr></thead><tbody>' +
+    (a.top_blocked.length ? a.top_blocked.map(r => {
+      const act = r.actor
+        ? ` <span class="tag crit">${esc(r.actor.name)} · ${esc(r.actor.country)}</span>` : '';
+      return `<tr><td>${esc(r.domain)}${act}</td><td class="hide-sm">${ownerCell(r.owner)}</td>` +
+             `<td class="n">${bar(r.count, maxB)} ${r.count}</td></tr>`;
+    }).join('') : '<tr><td class="dim">nothing blocked yet</td></tr>') + '</tbody>';
+
+  const maxC = Math.max(1, ...a.top_companies.map(r => r.count));
+  $('anCompanies').innerHTML =
+    '<thead><tr><th>Company</th><th class="n">Blocked</th></tr></thead><tbody>' +
+    (a.top_companies.length ? a.top_companies.map(r =>
+      `<tr><td>${esc(r.company)}</td><td class="n">${bar(r.count, maxC, 44)} ${r.count}</td></tr>`
+    ).join('') : '<tr><td class="dim">no attributed blocks yet</td></tr>') + '</tbody>';
+  const tot = (a.attributed || 0) + (a.unattributed || 0);
+  $('anCoverage').textContent = tot
+    ? `${(100 * a.attributed / tot).toFixed(0)}% attributed · ${a.unattributed.toLocaleString()} unattributed`
+    : '';
+
+  const maxCat = Math.max(1, ...a.categories.map(c => c.count));
+  $('anCats').innerHTML = a.categories.length ? a.categories.map(c =>
+    `<div class="row"><span>${esc(c.category)}</span>` +
+    `<span class="bar"><i style="width:${(100 * c.count / maxCat).toFixed(0)}%"></i></span>` +
+    `<span class="n">${c.count}</span></div>`).join('') : '<div class="hint">no data yet</div>';
+
+  sparkInto($('anTimeline'), a.hourly.map(h => h.count), $('anTimelineLbl'), 'queries');
+  if (a.hourly.length) {
+    $('anTimelineLbl').textContent += ' · ' +
+      new Date(a.hourly[0].hour).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit'}) +
+      ' → now';
+  }
+
+  const maxCl = Math.max(1, ...a.top_clients.map(r => r.count));
+  $('anClients').innerHTML =
+    '<thead><tr><th>Client</th><th class="n">Queries</th></tr></thead><tbody>' +
+    (a.top_clients.length ? a.top_clients.map(r =>
+      `<tr><td>${esc(clientLabel(r.client))}${clientTag(r.client) ? ` <span class="tag">${esc(clientTag(r.client))}</span>` : ''}</td>` +
+      `<td class="n">${r.count.toLocaleString()}</td></tr>`).join('')
+     : '<tr><td class="dim">no clients yet</td></tr>') + '</tbody>';
+
+  const maxA = Math.max(1, ...a.top_allowed.map(r => r.count));
+  $('anAllowed').innerHTML =
+    '<thead><tr><th>Domain</th><th class="hide-sm">Owner</th><th class="n">Queries</th></tr></thead><tbody>' +
+    (a.top_allowed.length ? a.top_allowed.map(r =>
+      `<tr><td>${esc(r.domain)}</td><td class="hide-sm">${ownerCell(r.owner)}</td>` +
+      `<td class="n">${bar(r.count, maxA, 44)} ${r.count}</td></tr>`).join('')
+     : '<tr><td class="dim">no data yet</td></tr>') + '</tbody>';
+
+  renderLatency(a);
+}
+
+/* Latency and SERVFAIL come from the reply lines, not from unbound's own
+   recursion counters: a resolver can report a healthy average while a slice of
+   queries takes seconds or fails outright. */
+function renderLatency(a) {
+  const lat = a.latency || {};
+  const box = $('anLat');
+  const sf = a.servfail_rate ?? lat.servfail_rate ?? 0;
+  $('anLatLbl').textContent = lat.n
+    ? `over ${lat.n.toLocaleString()} replies · last 5 min`
+    : 'collecting…';
+  if (!lat.n) {
+    box.innerHTML = '<div class="hint">no replies in the last 5 minutes — ' +
+      'either nothing is being asked, or the query log is not being read.</div>';
+    return;
+  }
+  const rows = [['p50', lat.p50], ['p95', lat.p95], ['p99', lat.p99]];
+  const max = Math.max(1, ...rows.map(r => r[1] || 0));
+  const col = (v) => v > 1500 ? '#ff6b6b' : v > 500 ? '#e0b341' : '#3fd0c9';
+  box.innerHTML = rows.map(([k, v]) =>
+    `<div class="row"><span>${k}</span>` +
+    `<span class="bar"><i style="width:${(100 * (v || 0) / max).toFixed(0)}%;` +
+    `background:${col(v || 0)}"></i></span>` +
+    `<span class="n">${v == null ? '—' : v + ' ms'}</span></div>`).join('') +
+    `<div class="row" style="margin-top:7px"><span>SERVFAIL</span>` +
+    `<span class="bar"><i style="width:${Math.min(100, 100 * sf / 5).toFixed(0)}%;` +
+    `background:${sf > 5 ? '#ff6b6b' : '#7c8cff'}"></i></span>` +
+    `<span class="n" style="color:${sf > 5 ? '#ff9b9b' : 'inherit'}">${sf}%</span></div>` +
+    (sf > 5 ? '<div class="hint" style="margin-top:7px;color:#ff9b9b">Above the 5% alert ' +
+      'threshold: check upstream reachability and whether a list blocked something needed.</div>' : '');
+}
+
+/* ---------------------------------------------------------------- activity */
+async function loadAudit() {
+  const a = await api('/api/audit?limit=12');
+  const el = $('audit');
+  if (!a.ok) { el.innerHTML = '<div class="hint">' + esc(a.error || 'unavailable') + '</div>'; return; }
+  const rows = a.entries || [];
+  if (!rows.length) { el.innerHTML = '<div class="hint">no changes recorded yet</div>'; return; }
+  el.innerHTML = rows.map(r => {
+    const when = new Date((r.ts || 0) * 1000).toLocaleTimeString([], {hour12: false});
+    const detail = typeof r.detail === 'object' && r.detail !== null
+      ? Object.entries(r.detail).map(([k, v]) => k + '=' + v).join(' ')
+      : String(r.detail ?? '');
+    return `<div class="actrow ${r.ok === false ? 'bad' : ''}">` +
+      `<span class="t">${when}</span>` +
+      `<span class="a">${esc(r.action || '?')}</span>` +
+      `<span class="d" title="${esc(r.client || '')} · ${esc(r.actor || '')}">` +
+      `${esc(detail)}${r.ok === false ? ' (failed)' : ''}` +
+      `<span style="color:var(--dim)"> · ${esc(r.client || '?')}</span></span></div>`;
+  }).join('');
+}
+
+/* ----------------------------------------------------------- state backup */
+$('stExport').addEventListener('click', async () => {
+  const b = $('stExport');
+  b.disabled = true; $('stNote').textContent = 'exporting…';
+  try {
+    const r = await fetch('/api/state/export');
+    if (r.status === 401) { authNeeded(true); throw new Error('not signed in'); }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const blob = await r.blob();
+    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'unbound-state-' + stamp + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    $('stNote').textContent = 'exported ' + fmtBytes(blob.size);
+  } catch (e) {
+    $('stNote').textContent = 'failed: ' + e.message;
+  } finally { b.disabled = false; }
+});
+
+$('stImport').addEventListener('click', () => $('stFile').click());
+$('stFile').addEventListener('change', async () => {
+  const f = $('stFile').files && $('stFile').files[0];
+  if (!f) return;
+  const text = await f.text();
+  if (!confirm('Replace the current blocklist, allowlist, countries and list ' +
+               'metadata with ' + f.name + '? This applies immediately.')) {
+    $('stFile').value = ''; return;
+  }
+  $('stNote').textContent = 'importing ' + f.name + '…';
+  const r = await api('/api/state/import', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text,
+  });
+  $('stFile').value = '';
+  if (!r.ok) { toast(r.error || 'import refused', true); $('stNote').textContent = r.error || 'refused'; return; }
+  const c = r.imported || {};
+  toast('Imported · ' + (r.effective || 0).toLocaleString() + ' domains blocked · ' +
+        Object.entries(c).map(([k, v]) => k + ' ' + v).join(', '), !r.reloaded);
+  $('stNote').textContent = 'imported';
+  await Promise.all([loadBlocklist(), loadCatalog(), loadAudit()]);
+});
+
+/* ----------------------------------------------------------------- catalog */
+function fmtAge(h) {
+  if (h === null || h === undefined) return 'never refreshed';
+  if (h < 1) return Math.max(1, Math.round(h * 60)) + ' min ago';
+  if (h < 48) return Math.round(h) + 'h ago';
+  return Math.round(h / 24) + 'd ago';
+}
+
+async function loadCatalog() {
+  const c = await api('/api/catalog');
+  if (!c.ok) { $('catWrap').innerHTML = '<div class="hint">catalog unavailable</div>'; return; }
+  const installed = new Set(c.installed || []);
+  let total = 0; const stale = [];
+  for (const g of c.catalog.groups || [])
+    for (const l of g.lists) if (l.installed) {
+      total += (l.count || 0);
+      if (l.stale) stale.push(l.name);
+    }
+  $('catSummary').textContent = installed.size
+    ? `${installed.size} list${installed.size === 1 ? '' : 's'} active · ${total.toLocaleString()} domains`
+    : 'none active';
+
+  const rh = c.refresh_hours || 0;
+  if (document.activeElement !== $('catEvery')) $('catEvery').value = String(rh);
+  const rf = c.refresh || {};
+  $('catFresh').textContent = (rh
+      ? `auto-refresh every ${rh}h · last check ${rf.at ? hhmmss(rf.at) : 'not yet this session'}`
+      : 'auto-refresh off — lists only change when you press Refresh')
+    + (rf.running ? ' · running now' : '');
+
+  if (stale.length)
+    banner(stale.length + ' list' + (stale.length === 1 ? ' is' : 's are') +
+           ' past the refresh interval: ' + stale.join(', ') + ' — press “Refresh lists now”.');
+  else if (rf.error) banner('Last scheduled refresh failed: ' + rf.error);
+  else banner('');
+
+  $('catWrap').innerHTML = (c.catalog.groups || []).map(g => {
+    const rows = g.lists.map(l => {
+      const on = l.installed;
+      const btn = on
+        ? `<button data-cat="${esc(l.id)}" data-act="remove">Remove</button>`
+        : `<button data-cat="${esc(l.id)}" data-act="install" class="primary">Add</button>`;
+      const fresh = on ? `<button data-cat="${esc(l.id)}" data-act="refresh">Refresh</button>` : '';
+      const force = on && l.shrink
+        ? `<button data-cat="${esc(l.id)}" data-act="force" title="accept the smaller list">Accept smaller</button>` : '';
+      // Provenance: the hash of what is actually on disk lets two hosts (or two
+      // refreshes) prove they hold the same list, and the dropped count exposes
+      // feeds that silently changed format.
+      const prov = on && l.sha256 ? ` · sha256 ${esc(String(l.sha256).slice(0, 12))}` : '';
+      const dropped = on && l.lines_dropped
+        ? ` · ${Number(l.lines_dropped).toLocaleString()} lines unparsable` : '';
+      // A recipe entry can merge several feeds and subtract published
+      // exclusions; show both so the loaded count is explainable.
+      const srcs = l.sources && l.sources.length > 1
+        ? ` · ${l.sources.length} sources` : '';
+      const excepted = on && l.lines_excepted
+        ? ` · ${Number(l.lines_excepted).toLocaleString()} excepted by @@ rules` : '';
+      const excluded = on && l.excluded
+        ? ` · ${Number(l.excluded).toLocaleString()} removed by exclusions` : '';
+      const risk = l.risk && l.risk !== 'low'
+        ? ` <span class="tag ${l.risk === 'high' ? 'crit' : 'high'}">${esc(l.risk)} false-positive risk</span>` : '';
+      const flags = (on && l.stale ? ' <span class="tag high">stale</span>' : '')
+        + (on && l.last_error ? ' <span class="tag crit">last refresh failed</span>' : '')
+        + (on && l.shrink ? ` <span class="tag crit">refused a shrink ` +
+            `${(l.shrink.old_count || 0).toLocaleString()} → ` +
+            `${(l.shrink.new_count || 0).toLocaleString()}</span>` : '');
+      const delta = on && l.added
+        ? ` · last refresh +${(l.added || 0).toLocaleString()} / -${(l.removed || 0).toLocaleString()}`
+        : '';
+      return `<div class="catrow ${on ? 'on' : ''}">
+          <div class="info">
+            <div class="nm">${esc(l.name)}${on ? ' <span class="tag">active</span>' : ''}${flags}</div>
+            <div class="nt">${esc(l.note)}${risk}</div>
+            <div class="ap">${esc(l.approx)}${srcs}${on && l.count ? ' · ' + l.count.toLocaleString() + ' loaded' : ''}` +
+            `${on ? ' · updated ' + fmtAge(l.age_h) : ''}${delta}${dropped}${excepted}${excluded}${prov}</div>
+          </div>
+          <div class="act">${btn}${force}${fresh}</div>
+        </div>`;
+    }).join('');
+    return `<div class="catgroup"><h3>${esc(g.title)}</h3>
+        <div class="blurb">${esc(g.blurb)}</div>${rows}</div>`;
+  }).join('');
+}
+
+$('catWrap').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('button[data-cat]');
+  if (!b) return;
+  const id = b.dataset.cat, act = b.dataset.act;
+
+  if (act === 'refresh' || act === 'force') {
+    b.disabled = true; b.textContent = 'checking…';
+    const r = await api('/api/catalog/refresh', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: id, force: act === 'force' }),
+    });
+    b.disabled = false; b.textContent = 'Refresh';
+    if (!r.ok) { toast(r.error || 'refresh failed', true); return loadCatalog(); }
+    const one = (r.results || [])[0] || {};
+    toast(one.ok
+      ? (one.changed ? `${one.name}: +${(one.added || 0).toLocaleString()} / -${(one.removed || 0).toLocaleString()} domains · reload ${r.reload_ms || 0}ms`
+                     : `${one.name} is already current`)
+      : `${one.name}: ${one.error}`, !one.ok);
+    await loadCatalog(); await loadBlocklist();
+    return;
+  }
+
+  b.disabled = true;
+  b.textContent = act === 'install' ? 'downloading…' : 'removing…';
+  const r = await api('/api/catalog/' + act, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: id }),
+  });
+  if (!r.ok) { toast(r.error || 'failed', true); b.disabled = false; loadCatalog(); return; }
+  await loadCatalog(); await loadBlocklist();
+  toast((act === 'install' ? 'Added' : 'Removed') + ' · ' +
+        (r.effective || 0).toLocaleString() + ' domains blocked · reload ' +
+        (r.reload_ms || 0) + 'ms', !r.reloaded);
+});
+
+$('catRefresh').addEventListener('click', async () => {
+  const b = $('catRefresh');
+  b.disabled = true; b.textContent = 'checking…';
+  toast('Re-downloading installed lists…');
+  const r = await api('/api/catalog/refresh', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+  });
+  b.disabled = false; b.textContent = 'Refresh lists now';
+  if (!r.ok) { toast(r.error || 'refresh failed', true); return loadCatalog(); }
+  toast(`checked ${r.checked} · ${r.changed} changed · ${r.failed} failed` +
+        (r.changed ? ` · reload ${r.reload_ms || 0}ms` : ' · nothing to reload'),
+        !!(r.failed || (r.changed && !r.reloaded)));
+  await loadCatalog(); await loadBlocklist();
+});
+
+$('catEvery').addEventListener('change', async () => {
+  const r = await api('/api/settings', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh_hours: parseFloat($('catEvery').value) }),
+  });
+  toast(r.ok ? (r.refresh_hours ? 'Lists re-download every ' + r.refresh_hours + 'h'
+                                : 'Automatic re-download off')
+             : ('Failed: ' + (r.error || '')), !r.ok);
+  loadCatalog();
+});
+
+/* ------------------------------------------------------------ country TLDs */
+let CC = { items: [], catalog: 0, generated: null };
+
+function ccRender() {
+  const q = $('ccSearch').value.trim().toLowerCase().replace(/^\./, '');
+  const view = $('ccRisk').value;
+  const chosen = CC.items.filter(x => x.blocked);
+
+  $('ccBlocked').innerHTML = chosen.map(x =>
+    `<span class="chip"><b>.${esc(x.code)}</b>` +
+    `<button data-cc="${esc(x.code)}" title="unblock">\u00d7</button></span>`).join('')
+    || '<span class="hint">no country TLDs blocked</span>';
+  const ncc = chosen.length;
+  $('ccCount').textContent = ncc ? `${ncc} TLD rule${ncc === 1 ? '' : 's'} live` : 'none blocked';
+  $('ccSel').textContent = CC.catalog ? `${CC.catalog} ccTLDs` : '';
+  $('ccNote').textContent = ncc
+    ? 'Blocking a TLD is coarse: every domain under it returns NXDOMAIN. ' +
+      'To re-open one site, add it to the allowlist above — a longer local-zone wins over the TLD block.'
+    : '';
+
+  const items = CC.items.filter(x => {
+    if (view === 'blocked' && !x.blocked) return false;
+    if (view === 'high' && x.risk !== 'high') return false;
+    if (!q) return true;
+    return x.code.includes(q) || (x.name || '').toLowerCase().includes(q);
+  });
+  const MAX = 300;
+  $('ccWrap').innerHTML = (items.slice(0, MAX).map(x =>
+    `<div class="ccitem ${x.blocked ? 'on' : ''}" title="${esc(x.name)}${x.note ? ' — ' + esc(x.note) : ''}">` +
+      `<span class="code">.${esc(x.code)}</span>` +
+      `<span class="nm">${esc(x.name)}</span>` +
+      (x.risk === 'high' ? '<span class="tag high">global</span>'
+       : x.risk === 'med' ? '<span class="tag">mixed</span>' : '') +
+      `<button data-cc="${esc(x.code)}">${x.blocked ? 'Unblock' : 'Block'}</button>` +
+    `</div>`).join('')
+    + (items.length > MAX ? `<div class="ccmore">${items.length - MAX} more — narrow the filter</div>` : ''))
+    || '<div class="hint">no country matches that filter</div>';
+}
+
+async function loadCountries() {
+  const r = await api('/api/countries');
+  if (!r.ok) { $('ccWrap').innerHTML = '<div class="hint">country catalogue unavailable</div>'; return; }
+  CC.items = r.countries || [];
+  CC.catalog = r.catalog_size || 0;
+  CC.generated = r.generated_at;
+  ccRender();
+}
+
+async function ccToggle(code) {
+  const item = CC.items.find(x => x.code === code);
+  if (!item) return;
+  if (!item.blocked && item.risk === 'high') {
+    const go = confirm(`.${code} — ${item.name}\n\n${item.note || ''}\n\n` +
+      'A whole-TLD block is coarse and this one is widely used outside its country.\n' +
+      'Every domain under .' + code + ' will stop resolving. Continue?');
+    if (!go) return;
+  }
+  toast(item.blocked ? `Unblocking .${code}…` : `Blocking .${code}…`);
+  const r = await api('/api/countries', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: code, action: item.blocked ? 'remove' : 'add' }),
+  });
+  if (!r.ok) { toast(r.error || 'failed', true); return; }
+  await loadCountries(); await loadBlocklist();
+  toast((item.blocked ? 'Unblocked .' : 'Blocked .') + code + ' · ' +
+        (r.effective || 0).toLocaleString() + ' blocked now · reload ' +
+        (r.reload_ms || 0) + 'ms', !r.reloaded);
+}
+
+$('ccWrap').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-cc]'); if (b) ccToggle(b.dataset.cc);
+});
+$('ccBlocked').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-cc]'); if (b) ccToggle(b.dataset.cc);
+});
+$('ccSearch').addEventListener('input', ccRender);
+$('ccRisk').addEventListener('change', ccRender);
+$('ccClear').addEventListener('click', async () => {
+  if (!CC.items.some(x => x.blocked)) { toast('No country TLDs are blocked'); return; }
+  if (!confirm('Unblock every country TLD?')) return;
+  const r = await api('/api/countries', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'clear' }),
+  });
+  if (!r.ok) { toast(r.error || 'failed', true); return; }
+  await loadCountries(); await loadBlocklist();
+  toast('Country TLD blocks cleared');
+});
+
+/* ------------------------------------------------------------------ actors */
+async function loadActors() {
+  const a = await api('/api/actors');
+  if (!a.ok) { $('acList').innerHTML = '<div class="hint">unavailable</div>'; return; }
+  $('acUpdated').textContent = a.updated ? 'list updated ' + a.updated : '';
+  const hits = {};
+  for (const h of (a.hits || [])) hits[h.name] = h.count;
+  $('acList').innerHTML = (a.actors || []).map(x => {
+    const sev = x.severity === 'critical' ? 'crit' : 'high';
+    const doms = (x.domains || []).map(d =>
+      `<div class="adom"><span>${esc(d.domain)}</span>` +
+      `<span class="acc">${esc(d.role || '')}` +
+      `${d.shared_platform ? ' · shared platform, tenant only' : ''}</span></div>`).join('');
+    const src = (x.sources || []).map(s =>
+      `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.publisher || s.title)}</a>`
+    ).join(' &middot; ');
+    return `<div class="actorcard">
+        <h3>${esc(x.name)}
+          <span class="tag ${sev}">${esc(x.severity)}</span>
+          <span class="tag">${esc(x.country)}</span>
+          ${hits[x.name] ? `<span class="tag actor">${hits[x.name]} hits here</span>` : ''}</h3>
+        <div class="dim" style="font-size:11.5px">${esc(x.kind)} · reported ${esc(x.reported || '')}</div>
+        <div class="sum">${esc(x.summary)}</div>
+        <div style="margin-top:9px">${doms}</div>
+        <div class="src">Sources: ${src}</div>
+      </div>`;
+  }).join('') || '<div class="hint">no actor records loaded</div>';
+}
+
+/* ------------------------------------------------------------------- boot */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/static/sw.js').catch(() => {});
+}
+const startTab = (location.hash || '').replace('#', '') || 'overview';
+if (document.getElementById('tab-' + startTab)) showTab(startTab);
+else showTab('overview');
+setInterval(pollSummary, 2000);
+setInterval(pollLog, 1500);
+setInterval(loadBlocklist, 30000);
+setInterval(loadAudit, 15000);
+loadAudit();
+setInterval(() => {
+  if ($('tab-analytics').classList.contains('on')) loadAnalytics();
+}, 10000);
+window.addEventListener('hashchange', () => {
+  const t = (location.hash || '').replace('#', '') || 'overview';
+  if (document.getElementById('tab-' + t)) showTab(t);
+});
+</script>
+</body>
+</html>

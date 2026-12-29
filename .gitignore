@@ -1,0 +1,35 @@
+# Runtime state, written by the scripts in this directory.
+.env
+.env.bak.*
+.watchdog.state
+.watchdog.threshold
+.watchdog.login_alert
+.watchdog.last_probe
+.last-upgrade.json
+.alerts.log
+alerts.log
+unbound-autoupdate.log
+*.log
+
+# Live resolver data -- never commit a blocklist or the query log.
+unbound/var/
+unbound/etc/blocklist.conf
+unbound/etc/blocklist.conf.good
+unbound/etc/blocklist.conf.prev
+unbound/etc/blocklist.conf.bad.*
+
+# Python
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
+
+# Live resolver state and downloaded lists
+unbound/etc/blocklist.d/
+
+# Samples contain third-party non-commercial data and household query history
+docs/samples/
+
+# Internal planning notes (not part of the public repo)
+docs/internal/

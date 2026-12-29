@@ -1,0 +1,54 @@
+{
+  "_why": [
+    "Disconnect's services.json -- the taxonomy Firefox's tracking protection uses --",
+    "catalogues THIRD-PARTY web trackers. It contains no Apple entries at all: not",
+    "apple.com, not icloud.com, not mzstatic.com. Apple's telemetry is first-party,",
+    "the OS and Apple's own apps phoning home, not a tracker embedded in somebody",
+    "else's page, so it was never in scope for that list.",
+    "",
+    "That is the whole reason iadsdk.apple.com and metrics.icloud.com read as",
+    "'unattributed' despite nobody doubting who owns them.",
+    "",
+    "This file is the hand-curated supplement for that gap. Rules for adding to it:",
+    "  - only domains whose owner is unambiguous",
+    "  - prefer the most specific name that carries the right category, because",
+    "    attribute() does a longest-suffix match: 'apple.com' below acts as a",
+    "    Content fallback, while 'iadsdk.apple.com' stays Advertising and",
+    "    'metrics.icloud.com' stays Analytics",
+    "  - do not list a domain a third party merely operates on Apple's behalf",
+    "",
+    "The odd-looking 'push-apple.com.akadns.net' entry is the exception worth",
+    "explaining: Apple fronts its push courier service through Akamai's DNS, so the",
+    "queries arrive as <host>.push-apple.com.akadns.net. The parent we must match is",
+    "therefore the composite name, not apple.com. Confirmed Apple's own network --",
+    "it resolves into 17.188.0.0/16, part of 17.0.0.0/8, which Apple is the",
+    "registrant of."
+  ],
+  "companies": {
+    "Apple": {
+      "Advertising": [
+        "iadsdk.apple.com",
+        "iad.apple.com"
+      ],
+      "Analytics": [
+        "metrics.icloud.com",
+        "metrics.apple.com",
+        "metrics.mzstatic.com",
+        "xp.apple.com",
+        "gdmf.apple.com",
+        "gdmf.v.aaplimg.com"
+      ],
+      "Content": [
+        "mask.icloud.com",
+        "mask-h2.icloud.com",
+        "courier.push.apple.com",
+        "push.apple.com",
+        "push-apple.com.akadns.net",
+        "aaplimg.com",
+        "mzstatic.com",
+        "apple.com",
+        "icloud.com"
+      ]
+    }
+  }
+}
