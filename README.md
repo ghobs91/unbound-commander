@@ -98,13 +98,22 @@ sudo chown -R 1000:1000 unbound
 docker compose up -d --build   # compiles Unbound from the signed release tarball
 ```
 
-The build takes a few minutes on a laptop; there are no prebuilt images to pull
-(see **Known gaps**). Both services run as unprivileged uid/gid 1000. On Linux,
-skipping the `chown` above leaves the resolver unable to write generated
-blocklists and keys unless your host user is also uid 1000; Docker Desktop
-maps host bind-mount permissions automatically. The token is
-required for the dashboard to be reachable (with no token it binds loopback
-inside its container, where Docker's published port cannot reach it).
+Prebuilt multi-arch images can be used instead of compiling locally:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prebuilt.yml pull
+docker compose -f docker-compose.yml -f docker-compose.prebuilt.yml up -d
+```
+
+Both services run as unprivileged uid/gid 1000. Prebuilt images are published
+by the GitHub Actions workflow (see **Container images**); the self-build takes
+a few minutes on a laptop. On Linux, skipping the `chown` above leaves the
+resolver unable to write generated blocklists and keys unless your host user is
+also uid 1000; Docker Desktop maps host bind-mount permissions automatically.
+The token is required for the dashboard to be reachable (with no token it binds
+loopback inside its container, where Docker's published port cannot reach it).
+If the GHCR pull is denied, authenticate with `docker login ghcr.io` or set
+`UC_IMAGE_PREFIX` for your own registry.
 
 Check the resolver from the machine itself:
 
@@ -163,8 +172,29 @@ marked `Secure`. The login endpoint delays after failures (0.3 s, 1 s, 5 s,
 | `DNS_BIND` | host address for DNS port 53 (default `127.0.0.1`; LAN: `0.0.0.0`) |
 | `DASHBOARD_BIND` | host address for the dashboard port (default `127.0.0.1`) |
 | `DASHBOARD_TOKEN` | required for dashboard access; gates every write and is required to listen |
+| `UC_IMAGE_PREFIX` | optional registry prefix for `docker-compose.prebuilt.yml` (default `ghcr.io/ghobs91/unbound-commander`) |
 | `ABUSECH_AUTH_KEY` | optional key for abuse.ch feeds that require one |
 | `AUDIT_LOG` | where change audit lines go (default `/state/audit.log`) |
+
+## Container images
+
+`docker-compose.prebuilt.yml` points the services at
+`ghcr.io/<owner>/unbound-commander-resolver:<UNBOUND_VERSION>` and
+`ghcr.io/<owner>/unbound-commander-dashboard:<UNBOUND_VERSION>`. The default
+owner is `ghobs91`; override `UC_IMAGE_PREFIX` in `.env` to pull from a fork or
+mirror.
+
+`.github/workflows/images.yml` runs the tests, then builds and pushes
+`linux/amd64` and `linux/arm64` images on pushes to `main` and `v*` tags (plus
+`:latest`). Both targets are built in one `docker buildx bake` invocation from
+`docker-bake.hcl`, so Unbound is compiled once per architecture. The workflow
+authenticates to GHCR with `GITHUB_TOKEN`; make both packages public in the
+repository's Packages settings if anonymous pulls should work, otherwise run
+`docker login ghcr.io` first.
+
+Prebuilt mode is pull-only and does not use `unbound-autoupdate.sh`. To
+upgrade, update `UNBOUND_VERSION` (and `UNBOUND_SHA256` from the release) in
+`.env` and rerun `pull` + `up`, or use the self-build path.
 
 ## Upgrading
 
@@ -172,6 +202,11 @@ marked `Secure`. The login endpoint delays after failures (0.3 s, 1 s, 5 s,
 ./unbound-autoupdate.sh --check   # what would happen, changes nothing
 ./unbound-autoupdate.sh           # build, verify, cut over, roll back on failure
 ```
+
+These commands target the self-build path. A prebuilt-image stack should not
+run `unbound-autoupdate.sh`: it builds and tags local images, which would
+replace the pulled containers. Update the version pins and rerun the prebuilt
+`pull`/`up` commands from **Quick start** instead.
 
 The script keeps `unbound-commander-resolver:rollback` pointing at the running release,
 records the upgrade in `.last-upgrade.json`, prints the upstream changelog lines
@@ -222,6 +257,9 @@ python3 -m unittest discover -s tests -v   # 46 unit tests, no container needed
 ./scripts/smoke-test.sh http://127.0.0.1:8080 "$(grep '^DASHBOARD_TOKEN=' .env | cut -d= -f2)"
 ```
 
+`.github/workflows/images.yml` runs the unit and host-script tests on Ubuntu,
+then builds the container images.
+
 `test-update-guard.sh` runs the real `unbound-autoupdate.sh`, which notifies
 through `osascript`. The harness exports `UNBOUND_NOTIFY_LOG` and stubs
 `osascript`, so a test run records its notifications in a file instead of
@@ -261,12 +299,11 @@ are called only with deliberately invalid auth/CSRF inputs).
 
 ## Known gaps
 
-- **No prebuilt images.** `docker compose up --build` compiles Unbound locally
-  from the verified tarball. There is no published `linux/amd64`/`linux/arm64`
-  image yet; for a multi-arch build use Docker Buildx. On a Raspberry Pi expect
-  the compile to be noticeably slower than on a laptop. Runtime is small (the
-  default caches are 128 MB message + 256 MB RRset; lower them in
-  `unbound/etc/unbound.conf` for a tiny box).
+- **Prebuilt image publication is CI-driven.** `.github/workflows/images.yml`
+  builds and pushes the multi-arch images to GHCR on `main` and `v*` tags.
+  Local `--build` remains the fallback before the first workflow run, when the
+  packages are private, or when offline. The arm64 image is built under QEMU on
+  the CI runner; native Linux/Pi runtime validation is still pending (below).
 - **Cold cache and DNSSEC.** `serve-expired` and prefetch are enabled, but after
   a restart the cache is cold. If the network cannot reach the root/TLD servers
   while the cache is empty, validation fails and queries SERVFAIL until

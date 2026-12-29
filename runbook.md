@@ -26,7 +26,13 @@ python3 -c "import secrets;print(secrets.token_urlsafe(32))"   # paste into DASH
 # Linux only: bind mounts must be writable by uid 1000.
 # Docker Desktop maps host bind-mount permissions automatically.
 sudo chown -R 1000:1000 unbound
-docker compose up -d --build
+
+# Prebuilt linux/amd64 + linux/arm64 images from GHCR:
+docker compose -f docker-compose.yml -f docker-compose.prebuilt.yml pull
+docker compose -f docker-compose.yml -f docker-compose.prebuilt.yml up -d
+# ...or build locally from the verified tarball instead:
+# docker compose up -d --build
+
 docker compose ps
 ```
 
@@ -132,6 +138,10 @@ the resolver (`docker compose restart unbound`).
 ./unbound-autoupdate.sh             # does it
 ```
 
+These commands assume the self-build path. For a prebuilt-image stack, do not
+run the script: update `UNBOUND_VERSION` and `UNBOUND_SHA256` in `.env` and
+rerun the prebuilt `pull`/`up` pair from section 1.
+
 The script refuses to upgrade when `unbound-commander-resolver:rollback` is missing or does
 not match the pinned release:
 
@@ -175,7 +185,7 @@ environment variables):
 ```bash
 python3 -c "import secrets;print(secrets.token_urlsafe(32))"   # paste over DASHBOARD_TOKEN in .env
 chmod 600 .env
-docker compose up -d dns-dashboard
+docker compose up -d dashboard
 ```
 
 The in-memory failed-login counters and any active IP lockout are cleared by
