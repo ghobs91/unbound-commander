@@ -3,4 +3,11 @@ state/
 *.png
 *.md
 .git/
+.github/
+docs/
+tests/
+.env
+.env.*
+*.log
+.DS_Store
 dashboard/__pycache__/
