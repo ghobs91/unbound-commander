@@ -1,0 +1,19 @@
+# Pull the CI-built linux/amd64 + linux/arm64 images from GHCR instead of
+# compiling Unbound locally. Use together with the base compose file:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prebuilt.yml pull
+#   docker compose -f docker-compose.yml -f docker-compose.prebuilt.yml up -d
+#
+# Override UC_IMAGE_PREFIX in .env to point at a fork's registry, e.g.
+#   UC_IMAGE_PREFIX=ghcr.io/<owner>/unbound-commander
+#
+# Prebuilt mode is pull-only; unbound-autoupdate.sh is wired for the local
+# build path and must not be used here. Update UNBOUND_VERSION + UNBOUND_SHA256
+# and re-run pull + up instead.
+
+services:
+  unbound:
+    image: ${UC_IMAGE_PREFIX:-ghcr.io/ghobs91/unbound-commander}-resolver:${UNBOUND_VERSION:?set UNBOUND_VERSION in .env}
+
+  dashboard:
+    image: ${UC_IMAGE_PREFIX:-ghcr.io/ghobs91/unbound-commander}-dashboard:${UNBOUND_VERSION:?set UNBOUND_VERSION in .env}
