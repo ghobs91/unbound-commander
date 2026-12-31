@@ -91,7 +91,7 @@ D
       'UNBOUND_SHA256=aaa111' \
       '# abuse.ch key, must survive an upgrade' \
       'ABUSECH_AUTH_KEY=secret-value-42' \
-      'DASHBOARD_TOKEN=tok-abc' >"$1/.env"
+      'UC_IMAGE_PREFIX=ghcr.io/example/uc' >"$1/.env"
     export STUB_CALLS="$1/calls.txt"; : >"$STUB_CALLS"
     export NOTIFY_LOG="$1/notifications.txt"; : >"$NOTIFY_LOG"
 }
@@ -114,7 +114,7 @@ run_script "$TMP/ok" healthy --force
 chk "new version pinned"        has "$TMP/ok/.env" "UNBOUND_VERSION=1.0.1"
 chk "new sha256 pinned"         has "$TMP/ok/.env" "UNBOUND_SHA256=abc123"
 chk "ABUSECH_AUTH_KEY kept"     has "$TMP/ok/.env" "ABUSECH_AUTH_KEY=secret-value-42"
-chk "DASHBOARD_TOKEN kept"      has "$TMP/ok/.env" "DASHBOARD_TOKEN=tok-abc"
+chk "UC_IMAGE_PREFIX kept"      has "$TMP/ok/.env" "UC_IMAGE_PREFIX=ghcr.io/example/uc"
 chk "comment kept"              has "$TMP/ok/.env" "# pins advanced by unbound-autoupdate.sh -- do not truncate"
 chk "key comment kept"          has "$TMP/ok/.env" "# abuse.ch key, must survive an upgrade"
 chk "exactly one version line"  test "$(grep -c '^UNBOUND_VERSION=' "$TMP/ok/.env")" = 1
@@ -132,7 +132,7 @@ run_script "$TMP/bad" unhealthy --force
 chk "pin restored"              has "$TMP/bad/.env" "UNBOUND_VERSION=1.0.0"
 chk "sha restored"              has "$TMP/bad/.env" "UNBOUND_SHA256=aaa111"
 chk "ABUSECH_AUTH_KEY survived" has "$TMP/bad/.env" "ABUSECH_AUTH_KEY=secret-value-42"
-chk "DASHBOARD_TOKEN survived"  has "$TMP/bad/.env" "DASHBOARD_TOKEN=tok-abc"
+chk "UC_IMAGE_PREFIX survived"  has "$TMP/bad/.env" "UC_IMAGE_PREFIX=ghcr.io/example/uc"
 chk "comment survived"          has "$TMP/bad/.env" "# pins advanced by unbound-autoupdate.sh -- do not truncate"
 chk "DOWN notified"             notify_sent "$TMP/bad" "Unbound DOWN"
 chk "no real notification sent" no_real_notifications "$TMP/bad"

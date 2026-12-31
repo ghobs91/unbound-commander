@@ -16,20 +16,21 @@ DASH="${DASHBOARD_URL:-http://127.0.0.1:8080}"
 
 export PATH="$PATH:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
-TOKEN=""
-if [ -f "$PROJ/.env" ]; then
-    TOKEN="$(grep -E '^DASHBOARD_TOKEN=' "$PROJ/.env" | tail -1 | cut -d= -f2-)"
-fi
-# No array: bash 3.2 aborts on an empty "${auth[@]}" under `set -u`.
+. "$PROJ/scripts/dashboard-auth.sh"
 
 mkdir -p "$DEST"
 stamp="$(date '+%Y%m%d')"
 out="$DEST/state-$stamp.json"
 tmp="$out.part"
+AUTH_JAR="$(mktemp "${TMPDIR:-/tmp}/unbound-backup.XXXXXX")"
+trap 'rm -f "$AUTH_JAR" "$tmp"' EXIT
 
-if ! curl -fsS --max-time 60 ${TOKEN:+-H "Authorization: Bearer $TOKEN"} \
+if ! dashboard_login "$DASH" "$AUTH_JAR"; then
+    echo "export failed: dashboard login failed (set DASHBOARD_PASSWORD or create $PROJ/.dashboard-password)" >&2
+    exit 1
+fi
+if ! curl -fsS --max-time 60 -b "$AUTH_JAR" \
         "$DASH/api/state/export" -o "$tmp"; then
-    rm -f "$tmp"
     echo "export failed: is the dashboard reachable at $DASH?" >&2
     exit 1
 fi

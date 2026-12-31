@@ -22,7 +22,7 @@
 #   7. if either check fails, restore the previous pin, recreate, and say so
 #
 # .env is edited line-by-line: UNBOUND_VERSION and UNBOUND_SHA256 are replaced
-# in place and every other key (ABUSECH_AUTH_KEY, DASHBOARD_TOKEN, ...) is kept.
+# in place and every other key (ABUSECH_AUTH_KEY, UC_IMAGE_PREFIX, ...) is kept.
 # A read-only .env aborts before any container is touched.
 #
 # Usage:
@@ -110,8 +110,8 @@ pin() {  # pin <KEY> -- from .env, falling back to the Dockerfile default
 write_pins() {  # write_pins <version> <sha256> -- preserve every other line
   local v="$1" sha="$2" tmp="$ENV_FILE.tmp" line
   local seen_v=0 seen_s=0 others_before others_after
-  # Never create .env from scratch: doing so silently drops DASHBOARD_TOKEN and
-  # ABUSECH_AUTH_KEY, which would bring the dashboard back in loopback mode.
+  # Never create .env from scratch: doing so silently drops configured keys
+  # such as ABUSECH_AUTH_KEY.
   [ -f "$ENV_FILE" ] || { log "refusing to write: $ENV_FILE does not exist"; return 1; }
   [ -w "$ENV_FILE" ] || return 1
   [ -w "$PROJ" ] || return 1

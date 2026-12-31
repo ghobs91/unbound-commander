@@ -140,10 +140,18 @@ STATE_DIR = os.environ.get("STATE_DIR", "/state")
 APPLIES_F = os.path.join(STATE_DIR, "applies.jsonl")
 APPLIES_KEEP = 50
 
-# R1: without a token the dashboard only answers requests addressed to
-# localhost, whatever Docker publishes. With a token every /api route except
-# /api/health and /api/login requires it.
-TOKEN = (os.environ.get("DASHBOARD_TOKEN") or "").strip()
+# R1: every /api route except health, auth status, login and initial setup
+# requires an authenticated session. The password lives in the durable state
+# volume as a scrypt hash, not in .env; with no password stored yet the first
+# visitor creates one through the onboarding form.
+AUTH_F = os.path.join(STATE_DIR, "auth.json")
+AUTH_LOCK = threading.RLock()
+AUTH_MIN_LEN = 8
+AUTH_MAX_LEN = 256
+AUTH_SCRYPT_N = 1 << 14
+AUTH_SCRYPT_R = 8
+AUTH_SCRYPT_P = 1
+AUTH_DKLEN = 32
 BIND_ADDR = os.environ.get("BIND_ADDR", "0.0.0.0")
 AUDIT_F = os.environ.get("AUDIT_LOG") or os.path.join(
     os.environ.get("STATE_DIR", "/state"), "audit.log")
@@ -151,6 +159,120 @@ STATE_VERSION = 1
 
 COOKIE_SET = "uc_auth=%s; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800"
 COOKIE_CLEAR = "uc_auth=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/"
+
+
+def _auth_load():
+    """Return the stored password record, or None when not set up yet."""
+    try:
+        with open(AUTH_F, "r") as fh:
+            rec = json.load(fh)
+        if not isinstance(rec, dict):
+            return None
+        salt = bytes.fromhex(str(rec.get("salt") or ""))
+        digest = bytes.fromhex(str(rec.get("hash") or ""))
+        if len(salt) < 8 or len(digest) != AUTH_DKLEN:
+            return None
+        return rec
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def auth_configured():
+    return _auth_load() is not None
+
+
+def _auth_derive(password, salt):
+    return hashlib.scrypt(password.encode("utf-8"), salt=salt,
+                          n=AUTH_SCRYPT_N, r=AUTH_SCRYPT_R, p=AUTH_SCRYPT_P,
+                          dklen=AUTH_DKLEN)
+
+
+def _password_problem(password, confirm=None):
+    """Return why a proposed password is unacceptable, or None if it is ok."""
+    if not isinstance(password, str) or not password:
+        return "password is required"
+    if len(password) < AUTH_MIN_LEN:
+        return "password must be at least %d characters" % AUTH_MIN_LEN
+    if len(password) > AUTH_MAX_LEN:
+        return "password must be at most %d characters" % AUTH_MAX_LEN
+    if not password.strip():
+        return "password cannot be only whitespace"
+    if confirm is not None and password != confirm:
+        return "passwords do not match"
+    return None
+
+
+def auth_set_password(password):
+    """Hash and persist a new password. Returns the stored record."""
+    salt = os.urandom(16)
+    digest = _auth_derive(password, salt)
+    now = time.time()
+    with AUTH_LOCK:
+        previous = _auth_load() or {}
+        rec = {
+            "version": 1,
+            "kdf": "scrypt",
+            "n": AUTH_SCRYPT_N,
+            "r": AUTH_SCRYPT_R,
+            "p": AUTH_SCRYPT_P,
+            "salt": salt.hex(),
+            "hash": digest.hex(),
+            "created": previous.get("created", now),
+            "changed": now,
+        }
+        os.makedirs(STATE_DIR, exist_ok=True)
+        tmp = AUTH_F + ".tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        try:
+            with os.fdopen(fd, "w") as fh:
+                json.dump(rec, fh, indent=2)
+                fh.flush()
+                os.fsync(fh.fileno())
+        except Exception:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+        os.replace(tmp, AUTH_F)
+        try:
+            os.chmod(AUTH_F, 0o600)
+        except OSError:
+            pass
+        return rec
+
+
+def auth_password_ok(password):
+    """Constant-time password check against the stored scrypt record."""
+    if not isinstance(password, str) or not password:
+        return False
+    rec = _auth_load()
+    if not rec:
+        return False
+    try:
+        salt = bytes.fromhex(str(rec.get("salt") or ""))
+        expected = bytes.fromhex(str(rec.get("hash") or ""))
+        actual = _auth_derive(password, salt)
+    except (ValueError, TypeError):
+        return False
+    return hmac.compare_digest(actual, expected)
+
+
+def auth_session_token(rec=None):
+    """Session cookie value derived from the stored hash and salt.
+
+    Changing the password changes both, so every existing browser session is
+    invalidated while the new one issued to the changer keeps working.
+    """
+    rec = rec or _auth_load()
+    if not rec:
+        return ""
+    try:
+        key = bytes.fromhex(str(rec["salt"])) + bytes.fromhex(str(rec["hash"]))
+    except (KeyError, ValueError, TypeError):
+        return ""
+    return hmac.new(key, b"unbound-commander-session-v1",
+                    hashlib.sha256).hexdigest()
 
 # R20: per-client login throttling. Failures live in memory so a restart is a
 # clean slate; a lockout is recorded once in the audit log rather than logging
@@ -2864,9 +2986,9 @@ class Handler(BaseHTTPRequestHandler):
         return self.client_address[0] if self.client_address else "?"
 
     def _cookie_value(self):
-        # Derived from the token, so the raw token never sits in a cookie.
-        return hmac.new(TOKEN.encode(), b"unbound-commander",
-                        hashlib.sha256).hexdigest()
+        # Derived from the stored password hash, so no secret sits in a cookie
+        # and rotating the password invalidates every existing session.
+        return auth_session_token()
 
     def _request_is_https(self):
         """True when a trusted reverse proxy or the browser says HTTPS.
@@ -2890,25 +3012,20 @@ class Handler(BaseHTTPRequestHandler):
         return COOKIE_CLEAR + ("; Secure" if self._request_is_https() else "")
 
     def _request_authed(self):
-        """True when the request carries the token as cookie or Bearer.
-
-        With no DASHBOARD_TOKEN configured the dashboard is loopback-only
-        (see main()), so no per-request check is needed or wanted.
-        """
-        if not TOKEN:
-            return True
+        """True when the request carries a valid session cookie."""
+        expected = self._cookie_value()
+        if not expected:
+            return False
         for part in (self.headers.get("Cookie") or "").split(";"):
             key, _, val = part.strip().partition("=")
             if key == "uc_auth" and val and hmac.compare_digest(
-                    val, self._cookie_value()):
+                    val, expected):
                 return True
-        header = (self.headers.get("Authorization") or "").strip()
-        if header.lower().startswith("bearer "):
-            return hmac.compare_digest(header[7:].strip(), TOKEN)
         return False
 
     def _deny_unauthenticated(self):
         self._send(401, {"ok": False, "auth_required": True,
+                         "setup_required": not auth_configured(),
                          "error": "authentication required"},
                    cookies=[COOKIE_CLEAR])
 
@@ -2938,7 +3055,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _audit(self, action, detail=None, ok=True):
         write_audit({"ts": time.time(), "client": self._client(),
-                     "actor": "token" if TOKEN else "local",
+                     "actor": "dashboard",
                      "action": action, "ok": bool(ok),
                      "detail": detail or {}})
 
@@ -2956,7 +3073,7 @@ class Handler(BaseHTTPRequestHandler):
         # apply_config records the single audit line itself, including the
         # verify/revert outcome, so the route does not write a second one.
         return apply_config(note, audit_client=self._client(),
-                            audit_actor="token" if TOKEN else "local")
+                            audit_actor="dashboard")
 
     def _blocklist_state(self):
         # Served from the same cached view the rest of the process uses: the
@@ -3018,6 +3135,16 @@ class Handler(BaseHTTPRequestHandler):
                 self._fail("not found: %s" % rel, 404)
             return
 
+        if path == "/api/auth/status":
+            configured = auth_configured()
+            self._send(200, {
+                "ok": True,
+                "configured": configured,
+                "authenticated": configured and self._request_authed(),
+                "auth_required": True,
+            })
+            return
+
         if path.startswith("/api/") and path != "/api/health" \
                 and not self._request_authed():
             self._deny_unauthenticated()
@@ -3029,7 +3156,8 @@ class Handler(BaseHTTPRequestHandler):
             # which is why the container reported healthy with DNS broken (R5).
             raw, err = stats_raw()
             running = bool(raw) and "total.num.queries" in raw
-            body = {"ok": running, "auth_required": bool(TOKEN)}
+            body = {"ok": running, "auth_required": True,
+                    "configured": auth_configured()}
             if running:
                 body["queries"] = _int(raw, "total.num.queries")
                 body["uptime"] = _int(raw, "time.up")
@@ -3168,7 +3296,8 @@ class Handler(BaseHTTPRequestHandler):
         # park a thread in read() or make us buffer gigabytes. R1.
         if not self._check_write_request():
             return
-        if path not in ("/api/login", "/api/logout") and not self._request_authed():
+        public_posts = ("/api/login", "/api/logout", "/api/auth/setup")
+        if path not in public_posts and not self._request_authed():
             self._deny_unauthenticated()
             return
         declare = (self.headers.get("Content-Length") or "0").strip()
@@ -3184,18 +3313,38 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             payload = {}
 
+        if path == "/api/auth/setup":
+            with AUTH_LOCK:
+                if _auth_load() is not None:
+                    self._fail("a dashboard password is already configured", 409)
+                    return
+                password = payload.get("password")
+                problem = _password_problem(password, payload.get("confirm"))
+                if problem:
+                    self._fail(problem, 400)
+                    return
+                rec = auth_set_password(password)
+            clear_login_failures(self._client())
+            self._audit("password set")
+            self._send(200, {"ok": True, "auth_required": True,
+                             "configured": True, "changed": rec.get("changed")},
+                       cookies=[self._cookie_set()])
+            return
+
         if path == "/api/login":
-            supplied = str(payload.get("token") or "")
-            if not TOKEN:
-                self._send(200, {"ok": True, "auth_required": False})
+            if not auth_configured():
+                self._send(409, {"ok": False, "setup_required": True,
+                                 "error": "create a dashboard password first"})
                 return
+            supplied = payload.get("password")
+            supplied = supplied if isinstance(supplied, str) else ""
             ip = self._client()
             retry = login_retry_after(ip)
             if retry:
                 self._fail("too many failed logins; try again later", 429,
                            headers={"Retry-After": str(retry)})
                 return
-            if not supplied or not hmac.compare_digest(supplied, TOKEN):
+            if not supplied or not auth_password_ok(supplied):
                 res = record_login_failure(ip)
                 if res["locked"]:
                     if res["audit"]:
@@ -3209,17 +3358,38 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 if res["delay"]:
                     time.sleep(res["delay"])
-                self._fail("invalid token", 401)
+                self._fail("invalid password", 401)
                 return
             clear_login_failures(ip)
             self._audit("login", {"result": "ok"})
-            self._send(200, {"ok": True, "auth_required": True},
+            self._send(200, {"ok": True, "auth_required": True,
+                             "configured": True},
                        cookies=[self._cookie_set()])
             return
 
         if path == "/api/logout":
-            self._send(200, {"ok": True, "auth_required": bool(TOKEN)},
+            self._send(200, {"ok": True, "auth_required": True},
                        cookies=[self._cookie_clear()])
+            return
+
+        if path == "/api/auth/password":
+            current = payload.get("current")
+            password = payload.get("password")
+            if not auth_password_ok(current if isinstance(current, str) else ""):
+                self._audit("password change", {"result": "wrong current password"},
+                            ok=False)
+                self._fail("current password is incorrect", 403)
+                return
+            problem = _password_problem(password, payload.get("confirm"))
+            if problem:
+                self._fail(problem, 400)
+                return
+            rec = auth_set_password(password)
+            clear_login_failures(self._client())
+            self._audit("password changed")
+            self._send(200, {"ok": True, "auth_required": True,
+                             "configured": True, "changed": rec.get("changed")},
+                       cookies=[self._cookie_set()])
             return
 
         if path == "/api/state/import":
@@ -3519,10 +3689,11 @@ class Handler(BaseHTTPRequestHandler):
 
         if raw is None:
             return {"ok": False, "error": err, "status": st, "blocklist": counts,
-                    "auth_required": bool(TOKEN)}
+                    "auth_required": True, "configured": auth_configured()}
         if st is None:
             return {"ok": False, "error": st_err, "status": None,
-                    "blocklist": counts, "auth_required": bool(TOKEN)}
+                    "blocklist": counts, "auth_required": True,
+                    "configured": auth_configured()}
 
         q = _int(raw, "total.num.queries")
         hits = _int(raw, "total.num.cachehits")
@@ -3590,7 +3761,8 @@ class Handler(BaseHTTPRequestHandler):
             "rcodes": rcodes,
             "qtypes": qtypes,
             "sampler_error": SERIES.error,
-            "auth_required": bool(TOKEN),
+            "auth_required": True,
+            "configured": auth_configured(),
             # p95/p99 and the rolling SERVFAIL share come from the reply stream,
             # not from unbound's cumulative averages.
             "latency": STATS.latency_window(),
@@ -3645,11 +3817,9 @@ def main():
     # fetch on first run, and must not delay the HTTP listener.
     threading.Thread(target=services_map, daemon=True).start()
     bind = BIND_ADDR
-    if not TOKEN and bind not in ("127.0.0.1", "::1", "localhost"):
-        print("warning: DASHBOARD_TOKEN is not set -- binding to 127.0.0.1 only. "
-              "Set DASHBOARD_TOKEN to reach the dashboard from another device.",
-              flush=True)
-        bind = "127.0.0.1"
+    if not auth_configured():
+        print("dashboard password is not set yet -- open the dashboard to "
+              "complete initial setup", flush=True)
     httpd = ThreadingHTTPServer((bind, PORT), Handler)
     httpd.daemon_threads = True
     print("unbound dashboard listening on %s:%d (control target %s)" % (bind, PORT, SERVER), flush=True)

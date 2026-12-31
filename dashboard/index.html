@@ -108,6 +108,7 @@
             color:#9fb0c4;background:var(--panel2);border:1px solid var(--line);
             border-radius:9px;padding:9px 11px;white-space:pre-wrap}
   .hint{color:var(--dim);font-size:11.5px}
+  .formerr{color:#ff9b9b;font-size:12px;min-height:15px}
   .toast{position:fixed;right:18px;bottom:18px;background:#16202c;border:1px solid var(--accent);
          color:var(--fg);padding:10px 15px;border-radius:9px;font-size:13px;opacity:0;
          transform:translateY(8px);transition:.2s;pointer-events:none;z-index:20;max-width:60vw}
@@ -238,7 +239,11 @@
   .authwrap form{background:var(--panel);border:1px solid var(--line);border-radius:14px;
         padding:22px 24px;width:min(360px,90vw);display:flex;flex-direction:column;gap:11px}
   .authwrap h2{margin:0;font-size:15px}
-  .authwrap input{width:100%}
+  .authwrap input,#pwform input{width:100%;background:var(--panel2);
+        border:1px solid var(--line);color:var(--fg);border-radius:8px;
+        padding:9px 11px;font-family:var(--mono);font-size:13px}
+  .authwrap input:focus,#pwform input:focus{outline:none;border-color:var(--accent)}
+  .authwrap input:disabled{opacity:.55}
   .authwrap .err{color:#ff9b9b;font-size:12px;min-height:15px}
 
   /* ---- activity log ---- */
@@ -301,6 +306,7 @@
     <button data-tab="analytics">Analytics</button>
     <button data-tab="blocking">Blocking</button>
     <button data-tab="actors">Actors</button>
+    <button data-tab="settings">Settings</button>
   </nav>
 
   <div class="tabpane on" id="tab-overview">
@@ -530,17 +536,38 @@
       <div id="acList"><div class="hint">loading…</div></div>
     </section>
   </div>
+
+  <div class="tabpane" id="tab-settings">
+    <section class="panel">
+      <h2>Dashboard password</h2>
+      <div class="hint" style="margin-bottom:12px">
+        The password is stored as a salted scrypt hash in the state volume, not
+        in .env. Changing it signs out every other browser that was using this
+        dashboard.
+      </div>
+      <form id="pwform" style="display:flex;flex-direction:column;gap:9px;max-width:360px">
+        <input id="pwCurrent" type="password" autocomplete="current-password"
+               placeholder="Current password">
+        <input id="pwNew" type="password" autocomplete="new-password"
+               placeholder="New password (min 8 characters)">
+        <input id="pwConfirm" type="password" autocomplete="new-password"
+               placeholder="Confirm new password">
+        <button class="primary" type="submit" style="align-self:flex-start">Change password</button>
+        <div class="formerr" id="pwErr"></div>
+      </form>
+    </section>
+  </div>
 </main>
 
-<div class="authwrap" id="authwrap">
-  <form id="authform">
-    <h2>This dashboard is locked</h2>
-    <div class="hint">It accepts changes over your LAN, so it needs
-      DASHBOARD_TOKEN from .env. It is kept in an HttpOnly cookie and never in
-      this page's storage.</div>
-    <input id="authToken" type="password" autocomplete="current-password"
-           placeholder="dashboard token">
-    <button class="primary" type="submit">Unlock</button>
+<div class="authwrap on" id="authwrap">
+  <form id="authform" data-mode="checking">
+    <h2 id="authTitle">Checking session…</h2>
+    <div class="hint" id="authHint">Checking whether this dashboard has a password.</div>
+    <input id="authPassword" type="password" autocomplete="current-password"
+           placeholder="Dashboard password" disabled>
+    <input id="authConfirm" type="password" autocomplete="new-password"
+           placeholder="Confirm password" style="display:none" disabled>
+    <button class="primary" id="authSubmit" type="submit" disabled>Checking…</button>
     <div class="err" id="authErr"></div>
   </form>
 </div>
@@ -550,6 +577,9 @@
 <script>
 const $ = (id) => document.getElementById(id);
 let logOffset = 0;
+let AUTH_CONFIGURED = false;
+let authed = false;
+let pollTimers = [];
 const MAX_LINES = 400;
 
 function toast(msg, isErr) {
@@ -586,48 +616,114 @@ async function api(path, opts) {
   const text = await r.text();
   let d;
   try { d = JSON.parse(text); } catch { d = { ok: false, error: text.slice(0, 200) }; }
-  // The shell itself is public so the login form can render; everything else
-  // under /api/ is gated when a token is configured.
-  if (path !== '/api/health' && path !== '/api/login' && path.startsWith('/api/')) {
+  const publicPath = path === '/api/health' || path === '/api/auth/status' ||
+    path === '/api/login' || path === '/api/auth/setup';
+  if (!publicPath && path.startsWith('/api/')) {
     if (r.status === 401) {
-      authNeeded(true);
+      authNeeded(true, d.setup_required ? 'setup' : 'login');
       return Object.assign(d, { ok: false, error: d.error || 'not signed in' });
     }
-    if (r.status === 403) toast('Refused: cross-origin request', true);
-    else if (r.status === 415) toast('Refused: this endpoint only takes application/json', true);
-    else if (r.status < 400) authNeeded(false);
+    if (r.status === 403 && d.error === 'cross-origin request refused')
+      toast('Refused: cross-origin request', true);
+    else if (r.status === 415 && /Content-Type/i.test(d.error || ''))
+      toast('Refused: this endpoint only takes application/json', true);
   }
   return d;
 }
 
-function authNeeded(on) {
-  $('authwrap').classList.toggle('on', on);
-  $('btnLogout').style.display = on ? 'none' : '';
-  if (on) setTimeout(() => { try { $('authToken').focus(); } catch (e) {} }, 40);
+function setAuthMode(mode) {
+  const form = $('authform');
+  form.dataset.mode = mode;
+  const setup = mode === 'setup';
+  const busy = mode === 'checking';
+  const title = $('authTitle'), hint = $('authHint'), pw = $('authPassword'),
+        confirm = $('authConfirm'), submit = $('authSubmit');
+  title.textContent = busy ? 'Checking session…' : setup ? 'Create a dashboard password'
+    : 'Sign in';
+  hint.textContent = busy ? 'Checking whether this dashboard has a password.'
+    : setup ? 'No password is set yet. Choose one with at least 8 characters. It will be stored as a salted hash on the server.'
+    : 'Enter the dashboard password you created for this server.';
+  pw.value = ''; confirm.value = ''; $('authErr').textContent = '';
+  pw.disabled = busy; confirm.disabled = busy; submit.disabled = busy;
+  confirm.style.display = setup ? '' : 'none';
+  pw.placeholder = setup ? 'New password (min 8 characters)' : 'Dashboard password';
+  pw.autocomplete = setup ? 'new-password' : 'current-password';
+  submit.textContent = busy ? 'Checking…' : setup ? 'Create password & sign in' : 'Sign in';
+}
+
+function authNeeded(on, mode) {
+  if (on) {
+    stopPolling();
+    AUTH_CONFIGURED = mode !== 'setup';
+    $('authwrap').classList.add('on');
+    $('btnLogout').style.display = 'none';
+    setAuthMode(mode || (AUTH_CONFIGURED ? 'login' : 'setup'));
+    setTimeout(() => { try { $('authPassword').focus(); } catch (e) {} }, 40);
+  } else {
+    $('authwrap').classList.remove('on');
+    $('btnLogout').style.display = '';
+    $('authErr').textContent = '';
+  }
 }
 
 $('authform').addEventListener('submit', async (ev) => {
   ev.preventDefault();
-  const tok = $('authToken').value.trim();
-  if (!tok) return;
-  $('authErr').textContent = '';
-  const r = await api('/api/login', {
+  const mode = $('authform').dataset.mode;
+  if (mode !== 'login' && mode !== 'setup') return;
+  const pw = $('authPassword').value;
+  const confirm = $('authConfirm').value;
+  const err = $('authErr');
+  err.textContent = '';
+  if (!pw) { err.textContent = 'Enter a password'; return; }
+  if (mode === 'setup') {
+    if (pw.length < 8) { err.textContent = 'Password must be at least 8 characters'; return; }
+    if (pw !== confirm) { err.textContent = 'Passwords do not match'; return; }
+  }
+  const r = await api(mode === 'setup' ? '/api/auth/setup' : '/api/login', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token: tok }),
+    body: JSON.stringify(mode === 'setup'
+      ? { password: pw, confirm: confirm } : { password: pw }),
   });
-  if (!r.ok) { $('authErr').textContent = r.error || 'refused'; return; }
-  $('authToken').value = '';
+  if (!r.ok) {
+    if (mode === 'setup' && /already configured/i.test(r.error || '')) {
+      AUTH_CONFIGURED = true;
+      setAuthMode('login');
+    }
+    err.textContent = r.error || 'refused';
+    return;
+  }
+  AUTH_CONFIGURED = true;
+  $('authPassword').value = ''; $('authConfirm').value = '';
   authNeeded(false);
-  await Promise.all([pollSummary(), loadAudit(), loadBlocklist()]);
-  toast('Unlocked');
+  startPolling();
+  toast(mode === 'setup' ? 'Password created — signed in' : 'Signed in');
 });
 
 $('btnLogout').addEventListener('click', async () => {
   await api('/api/logout', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
   });
-  authNeeded(true);
+  authNeeded(true, 'login');
   toast('Signed out');
+});
+
+$('pwform').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const err = $('pwErr');
+  err.textContent = '';
+  const current = $('pwCurrent').value;
+  const nw = $('pwNew').value;
+  const confirm = $('pwConfirm').value;
+  if (!current) { err.textContent = 'Enter your current password'; return; }
+  if (nw.length < 8) { err.textContent = 'New password must be at least 8 characters'; return; }
+  if (nw !== confirm) { err.textContent = 'New passwords do not match'; return; }
+  const r = await api('/api/auth/password', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ current: current, password: nw, confirm: confirm }),
+  });
+  if (!r.ok) { err.textContent = r.error || 'failed'; return; }
+  $('pwCurrent').value = ''; $('pwNew').value = ''; $('pwConfirm').value = '';
+  toast('Password changed — other sessions signed out');
 });
 
 /* ------------------------------------------------------------------ cards */
@@ -781,6 +877,7 @@ $('filter').addEventListener('change', () => { $('log').innerHTML = ''; });
 async function pollSummary() {
   const s = await api('/api/summary');
   if (!s.ok) {
+    if (!authed) return;
     $('pill').className = 'pill down';
     $('pill').textContent = 'unreachable';
     banner('Cannot reach unbound-control: ' + (s.error || 'unknown error') +
@@ -1053,6 +1150,11 @@ function showTab(name) {
   for (const p of document.querySelectorAll('.tabpane'))
     p.classList.toggle('on', p.id === 'tab-' + name);
   if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+  if (!authed) return;
+  loadTab(name);
+}
+
+function loadTab(name) {
   if (name === 'analytics') loadAnalytics();
   if (name === 'blocking') { loadBlocklist(); loadCatalog(); loadCountries(); }
   if (name === 'actors') loadActors();
@@ -1210,7 +1312,10 @@ $('stExport').addEventListener('click', async () => {
   b.disabled = true; $('stNote').textContent = 'exporting…';
   try {
     const r = await fetch('/api/state/export');
-    if (r.status === 401) { authNeeded(true); throw new Error('not signed in'); }
+    if (r.status === 401) {
+      authNeeded(true, AUTH_CONFIGURED ? 'login' : 'setup');
+      throw new Error('not signed in');
+    }
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const blob = await r.blob();
     const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -1511,24 +1616,60 @@ async function loadActors() {
 }
 
 /* ------------------------------------------------------------------- boot */
+function stopPolling() {
+  authed = false;
+  for (const t of pollTimers) clearInterval(t);
+  pollTimers = [];
+}
+
+function startPolling() {
+  stopPolling();
+  authed = true;
+  pollTimers = [
+    setInterval(pollSummary, 2000),
+    setInterval(pollLog, 1500),
+    setInterval(loadBlocklist, 30000),
+    setInterval(loadAudit, 15000),
+    setInterval(() => {
+      if ($('tab-analytics').classList.contains('on')) loadAnalytics();
+    }, 10000),
+  ];
+  pollSummary();
+  loadAudit();
+  const pane = document.querySelector('.tabpane.on');
+  if (pane && pane.id !== 'tab-overview') loadTab(pane.id.replace(/^tab-/, ''));
+}
+
+async function checkAuth() {
+  setAuthMode('checking');
+  let r;
+  try { r = await api('/api/auth/status'); }
+  catch (e) { r = { ok: false, error: 'Cannot reach the dashboard' }; }
+  if (!r.ok) {
+    authNeeded(true, AUTH_CONFIGURED ? 'login' : 'setup');
+    $('authErr').textContent = r.error || 'Cannot reach the dashboard';
+    return;
+  }
+  AUTH_CONFIGURED = !!r.configured;
+  if (AUTH_CONFIGURED && r.authenticated) {
+    authNeeded(false);
+    startPolling();
+  } else {
+    authNeeded(true, AUTH_CONFIGURED ? 'login' : 'setup');
+  }
+}
+
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/static/sw.js').catch(() => {});
 }
 const startTab = (location.hash || '').replace('#', '') || 'overview';
 if (document.getElementById('tab-' + startTab)) showTab(startTab);
 else showTab('overview');
-setInterval(pollSummary, 2000);
-setInterval(pollLog, 1500);
-setInterval(loadBlocklist, 30000);
-setInterval(loadAudit, 15000);
-loadAudit();
-setInterval(() => {
-  if ($('tab-analytics').classList.contains('on')) loadAnalytics();
-}, 10000);
 window.addEventListener('hashchange', () => {
   const t = (location.hash || '').replace('#', '') || 'overview';
   if (document.getElementById('tab-' + t)) showTab(t);
 });
+checkAuth();
 </script>
 </body>
 </html>

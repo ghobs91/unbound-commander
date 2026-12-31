@@ -24,6 +24,8 @@ DNS_ADDR="${DNS_ADDR:-127.0.0.1}"
 DASH="${DASHBOARD_URL:-http://127.0.0.1:8080}"
 PROBE_NAMES="example.com www.apple.com www.cloudflare.com"
 
+. "$PROJ/scripts/dashboard-auth.sh"
+
 export PATH="$PATH:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 now() { date '+%Y-%m-%d %H:%M:%S'; }
@@ -34,10 +36,6 @@ notify() {
     elif command -v notify-send >/dev/null 2>&1; then
         notify-send "$1" "$2" >/dev/null 2>&1 || true
     fi
-}
-
-env_value() {  # env_value KEY
-    [ -f "$PROJ/.env" ] && grep -E "^$1=" "$PROJ/.env" | tail -1 | cut -d= -f2-
 }
 
 # probe_name <name>:
@@ -173,11 +171,10 @@ else
 fi
 
 # ------------------------------------------------------------- thresholds
-TOKEN="$(env_value DASHBOARD_TOKEN)"
-# bash 3.2 (macOS /bin/bash) treats an EMPTY array expansion as an unset
-# variable under `set -u`, which killed this script in loopback-only mode.
-auth="Authorization: Bearer $TOKEN"
-summary="$(curl -fsS --max-time 6 ${TOKEN:+-H "$auth"} "$DASH/api/summary" 2>/dev/null)"
+AUTH_JAR="$(mktemp "${TMPDIR:-/tmp}/unbound-watchdog.XXXXXX")"
+trap 'rm -f "$AUTH_JAR"' EXIT
+dashboard_login "$DASH" "$AUTH_JAR" || true
+summary="$(curl -fsS --max-time 6 -b "$AUTH_JAR" "$DASH/api/summary" 2>/dev/null)"
 [ -n "$summary" ] || exit 0
 
 p95="$(printf '%s' "$summary" | python3 -c \
@@ -203,7 +200,7 @@ fi
 
 # R20: surface dashboard login lockouts. One notification per lockout event:
 # the audit timestamp is stored so repeated ticks do not page again.
-audit_json="$(curl -fsS --max-time 6 ${TOKEN:+-H "$auth"} "$DASH/api/audit?limit=20" 2>/dev/null)"
+audit_json="$(curl -fsS --max-time 6 -b "$AUTH_JAR" "$DASH/api/audit?limit=20" 2>/dev/null)"
 if [ -n "$audit_json" ]; then
     latest="$(printf '%s' "$audit_json" | python3 -c '
 import json, sys, time

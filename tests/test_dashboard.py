@@ -33,7 +33,6 @@ def load_app(tmp):
         "CATALOG": str(ROOT / "dashboard" / "catalog.json"),
         "CCTLD_JSON": str(ROOT / "dashboard" / "cctlds.json"),
         "FIRSTPARTY_JSON": str(ROOT / "dashboard" / "firstparty.json"),
-        "DASHBOARD_TOKEN": "",
         "BIND_ADDR": "0.0.0.0",
         "UNBOUND_CONTROL": os.path.join(tmp, "no-such-unbound-control"),
         "UNBOUND_CHECKCONF": "",
@@ -795,6 +794,59 @@ class LoginGateTests(Base):
             res = app.record_login_failure("192.0.2.6", now=3000.0 + i * 61)
             self.assertFalse(res["locked"])
         self.assertEqual(app.login_retry_after("192.0.2.6", now=3600.0), 0)
+
+
+class PasswordAuthTests(Base):
+    def test_unconfigured_until_password_is_set(self):
+        app = self.app
+        self.assertFalse(app.auth_configured())
+        self.assertFalse(app.auth_password_ok("anything"))
+        self.assertEqual(app.auth_session_token(), "")
+
+    def test_password_validation_rules(self):
+        problem = self.app._password_problem
+        self.assertIn("required", problem(""))
+        self.assertIn("at least", problem("short"))
+        self.assertIn("at most", problem("x" * 300))
+        self.assertIn("match", problem("longenough", "different"))
+        self.assertIsNone(problem("longenough"))
+        self.assertIsNone(problem("longenough", "longenough"))
+
+    def test_set_verify_and_session_rotation(self):
+        app = self.app
+        rec = app.auth_set_password("correct horse battery")
+        self.assertTrue(app.auth_configured())
+        self.assertTrue(app.auth_password_ok("correct horse battery"))
+        self.assertFalse(app.auth_password_ok("correct horse battery!"))
+        self.assertFalse(app.auth_password_ok(""))
+        self.assertEqual(oct(os.stat(app.AUTH_F).st_mode & 0o777), "0o600")
+        self.assertNotIn("correct horse battery", json.dumps(rec))
+        self.assertEqual(rec["kdf"], "scrypt")
+        self.assertEqual(rec["n"], app.AUTH_SCRYPT_N)
+
+        first_session = app.auth_session_token()
+        app.auth_set_password("another long password")
+        second_session = app.auth_session_token()
+        self.assertNotEqual(first_session, second_session)
+        self.assertNotEqual(first_session, "")
+        self.assertTrue(app.auth_password_ok("another long password"))
+        self.assertFalse(app.auth_password_ok("correct horse battery"))
+
+    def test_same_password_gets_a_fresh_salt(self):
+        app = self.app
+        one = app.auth_set_password("same password here")
+        two = app.auth_set_password("same password here")
+        self.assertNotEqual(one["salt"], two["salt"])
+        self.assertNotEqual(one["hash"], two["hash"])
+
+    def test_malformed_auth_file_is_treated_as_unconfigured(self):
+        app = self.app
+        os.makedirs(app.STATE_DIR, exist_ok=True)
+        for content in ("not json", "[]", '{"salt":"00","hash":"00"}'):
+            with open(app.AUTH_F, "w") as fh:
+                fh.write(content)
+            self.assertFalse(app.auth_configured())
+            self.assertFalse(app.auth_password_ok("whatever"))
 
 
 if __name__ == "__main__":

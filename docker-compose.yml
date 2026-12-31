@@ -65,9 +65,10 @@ services:
     security_opt:
       - no-new-privileges:true
     ports:
-      # Local-only by default. For LAN/phone access set DASHBOARD_BIND=0.0.0.0
-      # AND DASHBOARD_TOKEN in .env: without a token the dashboard binds
-      # loopback inside its container, so this published port cannot reach it.
+      # Local-only by default. For LAN/phone access set DASHBOARD_BIND=0.0.0.0.
+      # Authentication is the dashboard password created on first visit (or
+      # changed in Settings), stored as a salted hash in the dns-state volume;
+      # no token belongs in .env.
       - "${DASHBOARD_BIND:-127.0.0.1}:8080:8080"
     volumes:
       # Config dir is read-write: the UI edits the blocklists
@@ -89,10 +90,6 @@ services:
       # declare ${AUTH_KEY} in their catalog URL take the value from here, so
       # the key lives in .env (a credential) rather than in the image.
       ABUSECH_AUTH_KEY: ${ABUSECH_AUTH_KEY:-}
-      # Required before the dashboard will accept writes from the LAN: every
-      # /api/ write is refused without it, and without the variable the server
-      # binds 127.0.0.1 inside its container, so the published port is dead.
-      DASHBOARD_TOKEN: ${DASHBOARD_TOKEN:-}
       # Mutations are appended here, one JSON object per line. Inside the
       # volume so they survive a rebuild, and readable through /api/audit.
       AUDIT_LOG: /state/audit.log
