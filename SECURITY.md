@@ -17,8 +17,8 @@ Include, where possible:
 - the commit/version and deployment mode (local-only or LAN),
 - the affected component (resolver, dashboard, host scripts, build pipeline),
 - a minimal reproduction and the observed impact,
-- relevant logs or screenshots with tokens, household query names, and real IP
-  addresses removed.
+- relevant logs or screenshots with passwords, session cookies, household query
+  names, and real IP addresses removed.
 
 This is a volunteer-run project with no bug bounty. Reports are handled on a
 best-effort basis; please allow time for a fix before public disclosure. Good
@@ -40,15 +40,20 @@ software, you are responsible for rebuilding and redeploying with fixes.
   ranges, and the Docker host/source ranges documented in
   `unbound/etc/unbound.conf`. Neither port is meant to be forwarded from the
   internet.
-- **Dashboard authentication.** Every dashboard API call other than login and
-  health checks requires `DASHBOARD_TOKEN`, compared in constant time. With an
-  empty token the server binds loopback inside its container only, so Docker's
-  published port cannot reach it. The
-  session cookie is derived from the token with HMAC-SHA256 and is
-  `HttpOnly` + `SameSite=Strict`; it gains `Secure` when the request carries
+- **Dashboard authentication.** The dashboard password is created on first
+  visit (initial setup form) or changed in **Settings**, never stored in `.env`.
+  It is kept in `/state/auth.json` inside the `dns-state` volume as a salted
+  scrypt hash (16-byte random salt, 32-byte output, n=2^14, r=8, p=1) with mode
+  `0600`, and verified with a constant-time comparison. Every API call other
+  than health, auth status, setup, login, and logout requires an authenticated
+  session; before setup they return `401` with `setup_required: true`. The
+  session cookie is HMAC-SHA256 derived from the stored salt and hash, so it is
+  `HttpOnly` + `SameSite=Strict`, gains `Secure` when the request carries
   `X-Forwarded-Proto: https` or an HTTPS `Origin` (use a TLS reverse proxy in
-  that case). Rotating the token changes the HMAC and invalidates all browser
-  sessions.
+  that case), and is invalidated immediately when the password changes. Because
+  the first visitor can claim an unconfigured dashboard, create the password
+  from loopback before exposing `DASHBOARD_BIND=0.0.0.0`; a forgotten password
+  requires host access to remove `/state/auth.json`.
 - **Online guessing controls.** Failed logins are delayed per client IP
   (0.3 s, 1 s, 5 s, and 15 s at the 3rd/5th/7th failure) and that IP is locked
   for 15 minutes after 10 failures in 10 minutes. Other IPs are unaffected.
@@ -57,7 +62,8 @@ software, you are responsible for rebuilding and redeploying with fixes.
   counters and lockout table are in memory and reset on a dashboard restart.
 - **Write guards.** Mutating endpoints require authentication and reject
   cross-origin requests and form-style content types. The smoke test asserts
-  these refusals without changing state.
+  these refusals without changing state. Password changes require the current
+  password.
 - **Config validation and rollback.** Every blocklist change is regenerated,
   checked with `unbound-checkconf`, reloaded, then verified by probing three
   independent names through the local resolver. A checkconf rejection restores
@@ -76,9 +82,9 @@ software, you are responsible for rebuilding and redeploying with fixes.
   for `/tmp`; the resolver binds port 53 via the unprivileged-port sysctl.
   `.env` and any backups should be mode `600`/restricted and are never
   committed.
-- **Audit trail.** Mutations are appended as JSON lines to `/state/audit.log`
-  inside the `dns-state` volume and exposed through the authenticated audit
-  API.
+- **Audit trail.** Mutations, setup, login, and password changes are appended
+  as JSON lines to `/state/audit.log` inside the `dns-state` volume and exposed
+  through the authenticated audit API.
 
 ## Out of scope and known limitations
 
@@ -86,18 +92,18 @@ software, you are responsible for rebuilding and redeploying with fixes.
   between your network and authoritative servers can observe outbound queries,
   and devices on your LAN can observe traffic between themselves and the
   resolver. There is no DoT/DoH server in this project.
-- **The dashboard is plain HTTP by default.** On a trusted LAN the token,
+- **The dashboard is plain HTTP by default.** On a trusted LAN the password,
   session cookie, audit data, and query views travel in cleartext. A TLS
   reverse proxy is required across an untrusted network; `Secure` cookie
   handling depends on the proxy setting `X-Forwarded-Proto: https`.
-- **Single shared token.** There are no per-user accounts or roles. Anyone with
-  the token can read analytics and change blocklists. Online guessing is
-  throttled, but a leaked token, a stolen browser cookie, or host access is not
-  mitigated.
+- **Single shared password.** There are no per-user accounts or roles. Anyone
+  with the password can read analytics and change blocklists. Online guessing
+  is throttled, but a leaked password, a stolen browser cookie, or host access
+  is not mitigated.
 - **Data at rest is not encrypted.** The query log in `unbound/var/`, the
-  `dns-state` volume, the audit log, and backups under
-  `~/Backups/unbound-commander/` contain browsing/blocklist history. Protect
-  host access, file permissions, and backups accordingly.
+  `dns-state` volume (including the password hash), the audit log, and backups
+  under `~/Backups/unbound-commander/` contain browsing/blocklist history.
+  Protect host access, file permissions, and backups accordingly.
 - **Untrusted LAN assumption.** The project is not hardened against a hostile
   LAN: a local client can send high query volume, spoof UDP source addresses,
   or exploit upstream resolver behavior. Do not expose it to untrusted

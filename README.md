@@ -47,7 +47,7 @@ from the internet; this is a resolver for machines and LANs you control.
 | Config safety | every change runs `unbound-checkconf` and is rolled back if rejected; after applying, the resolver is probed and the previous blocklist is restored if resolution breaks |
 | Undo | the last apply is kept beside the generated blocklist and can be undone from the dashboard |
 | Boot safety | a rejected blocklist is quarantined and the last good copy starts instead |
-| Dashboard auth | single token, constant-time check, per-IP exponential login delays and a 15-minute lockout after 10 failures; audit trail gets one lockout line |
+| Dashboard auth | password created on first visit or changed in Settings, stored as a salted scrypt hash, HttpOnly session cookie, per-IP exponential login delays and a 15-minute lockout after 10 failures; audit trail gets one lockout line |
 | Analytics | query rate, cache hits, DNSSEC, per-client, per-actor, p50/p95/p99 latency |
 | State | all blocklists live in the `dns-state` Docker volume, exportable as one JSON file |
 
@@ -91,8 +91,6 @@ groups, regex blocking, or a local DNS-record editor.
 ```bash
 cp .env.example .env
 chmod 600 .env
-# Generate a dashboard token and put it in DASHBOARD_TOKEN:
-python3 -c "import secrets;print(secrets.token_urlsafe(32))"
 # Linux only: host bind mounts must be writable by uid 1000 (Docker Desktop maps them).
 sudo chown -R 1000:1000 unbound
 docker compose up -d --build   # compiles Unbound from the signed release tarball
@@ -110,8 +108,9 @@ by the GitHub Actions workflow (see **Container images**); the self-build takes
 a few minutes on a laptop. On Linux, skipping the `chown` above leaves the
 resolver unable to write generated blocklists and keys unless your host user is
 also uid 1000; Docker Desktop maps host bind-mount permissions automatically.
-The token is required for the dashboard to be reachable (with no token it binds
-loopback inside its container, where Docker's published port cannot reach it).
+The dashboard has no token to configure: on the first visit it asks you to
+create a password, and you can change it later under **Settings**. The password
+is stored as a salted scrypt hash in the `dns-state` volume, never in `.env`.
 If the GHCR pull is denied, authenticate with `docker login ghcr.io` or set
 `UC_IMAGE_PREFIX` for your own registry.
 
@@ -120,7 +119,7 @@ Check the resolver from the machine itself:
 ```bash
 dig @127.0.0.1 example.com A +short        # answers
 dig @127.0.0.1 doubleclick.net A +short    # empty / NXDOMAIN once a list is on
-open http://127.0.0.1:8080                 # dashboard, asks for the token
+open http://127.0.0.1:8080                 # dashboard, create/enter the password
 ```
 
 To use it for this machine, point the OS DNS settings at `127.0.0.1` (and make
@@ -130,11 +129,12 @@ sure nothing else owns port 53). No router or LAN changes are needed.
 
 For one machine on your LAN to serve all your devices:
 
+Create the dashboard password from `http://127.0.0.1:8080` first, then:
+
 ```bash
 # in .env
 DNS_BIND=0.0.0.0
 DASHBOARD_BIND=0.0.0.0
-DASHBOARD_TOKEN=<your generated token>
 ```
 
 ```bash
@@ -158,11 +158,12 @@ subnet is refused until you add its range to `unbound/etc/unbound.conf`.
 53.
 
 With the dashboard on a trusted LAN it speaks plain HTTP and uses one shared
-token. If you put it behind a TLS reverse proxy, set
-`X-Forwarded-Proto: https` (or send an HTTPS `Origin`); the login cookie is then
-marked `Secure`. The login endpoint delays after failures (0.3 s, 1 s, 5 s,
-15 s at the 3rd/5th/7th failure) and locks the client IP for 15 minutes after
-10 failures in 10 minutes; other IPs are unaffected.
+password. If you put it behind a TLS reverse proxy, set
+`X-Forwarded-Proto: https` (or send an HTTPS `Origin`); the session cookie is
+then marked `Secure`. The login endpoint delays after failures (0.3 s, 1 s,
+5 s, 15 s at the 3rd/5th/7th failure) and locks the client IP for 15 minutes
+after 10 failures in 10 minutes; other IPs are unaffected. Changing the
+password in **Settings** invalidates every existing session.
 
 `.env` keys:
 
@@ -171,7 +172,6 @@ marked `Secure`. The login endpoint delays after failures (0.3 s, 1 s, 5 s,
 | `UNBOUND_VERSION` / `UNBOUND_SHA256` | the release to build, pinned and checksum-verified |
 | `DNS_BIND` | host address for DNS port 53 (default `127.0.0.1`; LAN: `0.0.0.0`) |
 | `DASHBOARD_BIND` | host address for the dashboard port (default `127.0.0.1`) |
-| `DASHBOARD_TOKEN` | required for dashboard access; gates every write and is required to listen |
 | `UC_IMAGE_PREFIX` | optional registry prefix for `docker-compose.prebuilt.yml` (default `ghcr.io/ghobs91/unbound-commander`) |
 | `ABUSECH_AUTH_KEY` | optional key for abuse.ch feeds that require one |
 | `AUDIT_LOG` | where change audit lines go (default `/state/audit.log`) |
@@ -219,10 +219,10 @@ path.
 
 | Script | Purpose |
 | --- | --- |
-| `scripts/smoke-test.sh [url] [token]` | real HTTP checks of the live dashboard |
+| `scripts/smoke-test.sh [url] [password]` | real HTTP checks of the live dashboard (password falls back to `DASHBOARD_PASSWORD` or `.dashboard-password`) |
 | `scripts/watchdog.sh` | every 60 s: real DNS probe from the host, p95/SERVFAIL thresholds, login-lockout alert, one alert per outage |
 | `scripts/logrotate.sh` | hourly: rotate, `log_reopen`, gzip, keep 7 days |
-| `scripts/backup.sh` | daily 03:30: export state JSON, keep 14 copies |
+| `scripts/backup.sh` | daily 03:30: log in and export state JSON, keep 14 copies |
 | `scripts/install-launchd.sh` | install the three host-side jobs on macOS (launchd) |
 | `scripts/test-update-guard.sh` | proves an upgrade cannot destroy `.env` (runs the real script; notifications are captured to a file, never posted) |
 | `scripts/test-logrotate.sh` | proves rotation uses `log_reopen` and does not reload the resolver |
@@ -240,6 +240,13 @@ macOS launchd. On Linux, add these cron entries (adjust the checkout path):
 Alert notifications use `osascript` on macOS and `notify-send` where available;
 elsewhere the alerts still go to `alerts.log`.
 
+Host scripts (`watchdog.sh`, `backup.sh`, `smoke-test.sh`) sign in through the
+same `/api/login` form endpoint. They read the dashboard password from the
+`DASHBOARD_PASSWORD` environment variable, or the first line of
+`DASHBOARD_PASSWORD_FILE` (default: `<project>/.dashboard-password`, mode 600,
+ignored by git). That file is only for host automation; the dashboard itself
+never reads it.
+
 Install the timers on the host, not in a container (macOS):
 
 ```bash
@@ -250,11 +257,11 @@ launchctl list | grep unbound-commander
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -v   # 46 unit tests, no container needed
+python3 -m unittest discover -s tests -v   # 51 unit tests, no container needed
 ./scripts/test-update-guard.sh             # 27 assertions, stub docker/curl/dig/osascript
 ./scripts/test-logrotate.sh                # 12 assertions, stub unbound-control
 ./scripts/test-watchdog.sh                 # 15 assertions, stub dig/docker/curl/osascript
-./scripts/smoke-test.sh http://127.0.0.1:8080 "$(grep '^DASHBOARD_TOKEN=' .env | cut -d= -f2)"
+DASHBOARD_PASSWORD='<dashboard password>' ./scripts/smoke-test.sh http://127.0.0.1:8080
 ```
 
 `.github/workflows/images.yml` runs the unit and host-script tests on Ubuntu,
@@ -284,11 +291,13 @@ are called only with deliberately invalid auth/CSRF inputs).
   There is no DoT/DoH server in this project. On untrusted networks, use a
   trusted tunnel or a private network.
 - **Layer 2/LAN trust.** The dashboard speaks HTTP and authenticates with a
-  single shared token; it is meant for a trusted LAN. Anyone with the token can
-  change blocklists. Do not expose port 53 or 8080 to the internet, and use a
-  TLS reverse proxy if the dashboard must cross an untrusted network. Login
-  throttling slows online guessing but cannot stop someone who already has the
-  token or can observe plain HTTP on the LAN; use TLS or a private tunnel there.
+  single shared password; it is meant for a trusted LAN. Anyone with the
+  password can change blocklists. Do not expose port 53 or 8080 to the
+  internet, and use a TLS reverse proxy if the dashboard must cross an
+  untrusted network. Create the password from loopback before enabling LAN
+  exposure so nobody else can claim the first-run setup. Login throttling slows
+  online guessing but cannot stop someone who already has the password or can
+  observe plain HTTP on the LAN; use TLS or a private tunnel there.
 - **A malicious domain list.** Lists are code-like inputs: a list can block
   something you need. The shrink guard and the `unbound-checkconf` gate protect
   against broken files, not against bad judgement in a list you chose.
@@ -309,8 +318,8 @@ are called only with deliberately invalid auth/CSRF inputs).
   while the cache is empty, validation fails and queries SERVFAIL until
   upstream reachability returns; stale answers are served only from data that
   was previously cached (up to 3600 s, with a 30 s reply TTL).
-- **Single shared token.** There are no per-user accounts or roles. Rotating
-  `DASHBOARD_TOKEN` invalidates browser cookies (see `runbook.md`).
+- **Single shared password.** There are no per-user accounts or roles. Changing
+  the password in **Settings** invalidates browser cookies (see `runbook.md`).
 - **No DoT/DoH server.** DNS on port 53 is unencrypted; this project does not
   offer encrypted DNS to clients. Put it behind a trusted network or tunnel.
 - **Docker Desktop source range.** On macOS, Docker Desktop rewrites forwarded

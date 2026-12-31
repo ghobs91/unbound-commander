@@ -7,9 +7,18 @@ Set these once per shell:
 
 ```bash
 DASH=http://127.0.0.1:8080
-TOKEN=$(grep '^DASHBOARD_TOKEN=' .env | cut -d= -f2)
-api() { curl -sS -H "Authorization: Bearer $TOKEN" "$@"; }
+read -rsp 'Dashboard password: ' DASHBOARD_PASSWORD; echo
+export DASHBOARD_PASSWORD
+PROJ=$PWD
+. ./scripts/dashboard-auth.sh
+JAR=$(mktemp)
+dashboard_login "$DASH" "$JAR"
+api() { curl -sS -b "$JAR" "$@"; }
 ```
+
+`dashboard_login` posts to `/api/login` and stores the session cookie in
+`$JAR`. The helper also reads `.dashboard-password` (mode 600, git-ignored) or
+`DASHBOARD_PASSWORD_FILE` if you do not want the password in the environment.
 
 ---
 
@@ -22,7 +31,6 @@ uid/gid 1000 (`uc`).
 ```bash
 cp .env.example .env
 chmod 600 .env
-python3 -c "import secrets;print(secrets.token_urlsafe(32))"   # paste into DASHBOARD_TOKEN
 # Linux only: bind mounts must be writable by uid 1000.
 # Docker Desktop maps host bind-mount permissions automatically.
 sudo chown -R 1000:1000 unbound
@@ -36,9 +44,11 @@ docker compose -f docker-compose.yml -f docker-compose.prebuilt.yml up -d
 docker compose ps
 ```
 
-Keep `.env` mode `600` and never commit it: it contains `DASHBOARD_TOKEN` and
-possibly `ABUSECH_AUTH_KEY`. The named `dns-state` volume is initialized from
-the image with owner `1000:1000`, so a fresh install needs no extra chown.
+Keep `.env` mode `600` and never commit it: it contains `ABUSECH_AUTH_KEY` if
+set. The dashboard password is not in `.env`; it is stored as a salted scrypt
+hash in `/state/auth.json` inside the `dns-state` volume. The named volume is
+initialized from the image with owner `1000:1000`, so a fresh install needs no
+extra chown.
 
 The default `.env` publishes both ports on `127.0.0.1`. Expect both services
 healthy on loopback:
@@ -60,8 +70,8 @@ curl -sS "$DASH/api/health"; echo
 {"ok": true, "auth_required": true, "queries": 12, "uptime": "  0d  0h  0m 41s"}
 ```
 
-Open the dashboard, paste the token, and add one list under **Blocking**. Then
-confirm blocking works:
+Open the dashboard, create the dashboard password on the initial setup form,
+and add one list under **Blocking**. Then confirm blocking works:
 
 ```bash
 dig @127.0.0.1 doubleclick.net A +short   # -> nothing, status NXDOMAIN
@@ -77,9 +87,11 @@ confirm nothing else already owns port 53.
 
 To serve the LAN, set in `.env`:
 
+Create the dashboard password from `http://127.0.0.1:8080` first, then set:
+
 ```bash
 DNS_BIND=0.0.0.0
-# Optional: expose the dashboard to the LAN too. Requires DASHBOARD_TOKEN.
+# Optional: expose the dashboard to the LAN too.
 DASHBOARD_BIND=0.0.0.0
 ```
 
@@ -91,17 +103,20 @@ You can expose only the resolver and leave `DASHBOARD_BIND=127.0.0.1`; manage it
 from the host. There is no reason to expose the dashboard to the LAN unless you
 want to use it from a phone or another computer.
 
-The dashboard requires `DASHBOARD_TOKEN` for every authenticated API call and
-for the server to listen at all. Login failures are delayed per client IP
-(0.3 s, 1 s, 5 s, 15 s as the count reaches 3/5/7) and the client IP is locked
-for 15 minutes after 10 failures in 10 minutes. A lockout writes one
-`login locked` audit entry; `scripts/watchdog.sh` pages it once. This state is
-in memory and resets when the dashboard container restarts. Other client IPs
-are unaffected. The cookie is `HttpOnly`, `SameSite=Strict`, and gains `Secure`
-when the request arrives with `X-Forwarded-Proto: https` (or an HTTPS `Origin`),
-so put a TLS reverse proxy in front if the dashboard crosses an untrusted
-network. On plain HTTP inside a trusted LAN the token and session travel in
-cleartext.
+The dashboard requires the password (or its session cookie) for every
+authenticated API call. If no password exists yet, visiting the dashboard shows
+the initial setup form; any other API call returns `401` with
+`setup_required: true`. Create the password from loopback before exposing
+`DASHBOARD_BIND=0.0.0.0`, otherwise the first LAN visitor could create it. Login
+failures are delayed per client IP (0.3 s, 1 s, 5 s, 15 s as the count reaches
+3/5/7) and the client IP is locked for 15 minutes after 10 failures in 10
+minutes. A lockout writes one `login locked` audit entry; `scripts/watchdog.sh`
+pages it once. This state is in memory and resets when the dashboard container
+restarts. Other client IPs are unaffected. The cookie is `HttpOnly`,
+`SameSite=Strict`, and gains `Secure` when the request arrives with
+`X-Forwarded-Proto: https` (or an HTTPS `Origin`), so put a TLS reverse proxy
+in front if the dashboard crosses an untrusted network. On plain HTTP inside a
+trusted LAN the password and session travel in cleartext.
 
 **Router DHCP (whole LAN).** In the router's LAN/DHCP page set the DNS server
 handed to clients to this machine's LAN address. Then renew one device's lease
@@ -121,9 +136,9 @@ curl -sS -o /dev/null -w '%{http_code}\n' -X POST \
 curl -sS -o /dev/null -w '%{http_code}\n' -X POST "http://$LAN_IP:8080/api/flush"  # 415
 ```
 
-`401` is the token check; `415` is the content-type gate that runs first for a
-body-less POST. If the first POST prints `200`, stop: the token is missing and
-the dashboard is accepting writes from the LAN.
+`401` is the authentication check; `415` is the content-type gate that runs
+first for a body-less POST. If the first POST prints `200`, stop: auth is not
+being enforced and the dashboard is accepting writes from the LAN.
 
 Unbound allows queries from `127/8`, `::1`, `10/8`, `172.16/12`, `192.168/16`,
 Docker's host gateways, and the Docker Desktop source ranges explained in
@@ -161,7 +176,7 @@ docker compose up -d
 dig @127.0.0.1 example.com A +short
 ```
 
-Never edit `.env` with a `>` redirect — that deletes `DASHBOARD_TOKEN`,
+Never edit `.env` with a `>` redirect — that deletes `ABUSECH_AUTH_KEY`,
 `DNS_BIND` and every other key. `scripts/test-update-guard.sh` asserts the two
 pin lines are rewritten and every other key survives, including on the rollback
 path. Run it under `UNBOUND_NOTIFY_LOG=<file>` (the script does this itself) or
@@ -175,25 +190,30 @@ dig @127.0.0.1 example.com A +short
 curl -sS http://127.0.0.1:8080/api/health; echo
 ```
 
-### Rotate the dashboard token
+### Change the dashboard password
 
-The auth cookie is an HMAC derived from `DASHBOARD_TOKEN`, so changing the
-token invalidates every existing browser session. The container must be
-recreated for Compose to read the new `.env` value (`restart` does not reload
-environment variables):
+Change it in **Settings** in the dashboard. Saving writes a new salted scrypt
+hash to `/state/auth.json` and derives a new session-cookie HMAC, so every
+other browser session is signed out immediately. No container restart is
+needed, and the requesting client's failed-login count is cleared (restarting
+the dashboard clears every IP's lockout). Verify the new password works
+without printing it:
 
 ```bash
-python3 -c "import secrets;print(secrets.token_urlsafe(32))"   # paste over DASHBOARD_TOKEN in .env
-chmod 600 .env
-docker compose up -d dashboard
+JAR=$(mktemp)
+PROJ=$PWD
+. ./scripts/dashboard-auth.sh
+dashboard_login "$DASH" "$JAR" && echo "login ok"
 ```
 
-The in-memory failed-login counters and any active IP lockout are cleared by
-that restart. Verify the new token works without printing it:
+### Reset a forgotten dashboard password
+
+Host access is the recovery path. Remove the hash file; the next visit shows
+the initial setup form, and every existing session stops working because the
+session HMAC can no longer be derived:
 
 ```bash
-curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$DASH/api/login" \
-     -H 'Content-Type: application/json' -d "{\"token\":\"$TOKEN\"}"   # 200
+docker compose exec dashboard rm /state/auth.json
 ```
 
 ### Upgrading a stack created before uid 1000
@@ -346,12 +366,14 @@ will not start with a half-valid config.
   mutating endpoint is *refused* (401/403/415) rather than calling one, so it is
   safe to run against live analytics.
 
-- **`DASHBOARD_TOKEN` empty** means the dashboard binds loopback inside its
-  container, so Docker's published port cannot reach it. If the dashboard is
-  reachable without a token, the container was started with a stale environment.
+- **The initial setup form** appears when `/state/auth.json` is missing from
+  the `dns-state` volume (a fresh volume, or after the forgotten-password reset
+  above). Create the password there; no `.env` token is involved.
 
 - **Login lockouts are per IP and in memory.** Ten failed logins in ten minutes
   lock that IP for 15 minutes; another IP can still authenticate, and a
-  dashboard restart clears the counters. Rotating `DASHBOARD_TOKEN` logs out
-  all sessions (the cookie HMAC changes). The audit log keeps one
-  `login locked` entry per lockout and the watchdog notifies once per entry.
+  dashboard restart clears the counters. Changing the password in **Settings**
+  logs out all sessions (the cookie HMAC changes) and clears the requesting
+  client's failed-login count; removing `/state/auth.json` also ends existing
+  sessions. The audit log keeps one `login locked` entry per lockout and the
+  watchdog notifies once per entry.
